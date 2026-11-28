@@ -47,6 +47,19 @@ function crearModuloInicioCompleto(deps) {
   document.head.appendChild(s)
  }
  function inicio(){return ADM.includes(S.perfil.rol)?informe():inicioSimple()}
+ async function cumpleanos(){
+  const caja=$('#cumple-card');if(!caja)return;
+  const titulo=n=>'<h3>🎂 Próximos cumpleaños <span style="background:'+(n?'#fff1c9':'#eef2f7')+';border-radius:999px;padding:2px 10px;font-size:13px">'+n+'</span></h3>';
+  const{data,error}=await sb.from('clientes').select('id,nombre,telefono,fecha_nacimiento').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').not('fecha_nacimiento','is',null).limit(5000);
+  if(error){caja.innerHTML=titulo(0)+'<p class="dp-caption">Próximos 30 días</p><p class="mute">No se pudieron cargar los cumpleaños. Revisa tu conexión e intenta de nuevo.</p>';return}
+  const zona=S.negocio?.zona_horaria||'America/Bogota',hoy=new Intl.DateTimeFormat('en-CA',{timeZone:zona}).format(new Date()),anio=Number(hoy.slice(0,4)),base=Date.UTC(anio,Number(hoy.slice(5,7))-1,Number(hoy.slice(8,10)));
+  const lista=(data||[]).map(c=>{const[,m,d]=String(c.fecha_nacimiento).slice(0,10).split('-').map(Number);let f=Date.UTC(anio,m-1,d);if(f<base)f=Date.UTC(anio+1,m-1,d);return{c,f,dias:Math.round((f-base)/864e5)}}).filter(x=>x.dias<=30).sort((a,b)=>a.dias-b.dias||String(a.c.nombre).localeCompare(String(b.c.nombre)));
+  const negocio=S.negocio?.nombre||'DH BARBER',cuando=n=>n===0?'Hoy':n===1?'Mañana':'En '+n+' días';
+  const mensaje=nombre=>'Hola '+nombre+', ¡feliz cumpleaños de parte de '+negocio+'! 🎂 Queremos regalarte un corte básico y 50% de descuento en los demás servicios de la barbería. Pásate cuando quieras y reclama tu regalo.';
+  const fila=x=>{const tel=String(x.c.telefono||'').replace(/\D/g,''),num=tel.length===10?'57'+tel:tel,nombre=String(x.c.nombre||'').trim()||'cliente',f=new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(x.f));
+   return '<div style="display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #e8edf3'+(x.dias<=2?';background:#fff8e6;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px':'')+'"><div><b>'+cuando(x.dias)+'</b><br><small class="mute">'+esc(f)+'</small></div><div><b>'+esc(nombre)+'</b><br><small class="mute">'+(tel?esc(x.c.telefono):'Sin teléfono')+'</small></div>'+(num.length>=7?'<a class="btn sec" style="text-decoration:none;white-space:nowrap" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent(mensaje(nombre))+'">WhatsApp</a>':'<span class="mute">—</span>')+'</div>'};
+  caja.innerHTML=titulo(lista.length)+'<p class="dp-caption">Próximos 30 días · Regalo: corte básico + 50% de descuento en otros servicios</p>'+(lista.length?lista.map(fila).join(''):'<p class="mute"><b>0</b> cumpleaños en los próximos 30 días. Guarda la fecha de cumpleaños en la ficha de cada cliente (Clientes → editar).</p>');
+ }
  async function informe(){
   estilos();let bounds;try{bounds=rango(S.rg||'hoy',S.ra,S.rb)}catch(error){toast(error.message,true);return}
   const[s,e]=bounds,A=s.toISOString(),B=e.toISOString(),rg=S.rg||'hoy',id=++ejecucion,hoy=new Date();hoy.setHours(0,0,0,0);const manana=new Date(hoy);manana.setDate(manana.getDate()+1);
@@ -93,6 +106,7 @@ function crearModuloInicioCompleto(deps) {
    main.innerHTML='<section class="dashboard-pro"><header class="dp-head"><div><div class="dp-kicker">DH Barber · Centro de control</div><h2 class="dp-title">Panel gerencial</h2><div class="dp-subtitle">Visión financiera y operativa · '+periodo+'</div></div><div class="dp-controls"><select id="dp-rango" aria-label="Periodo">'+RG.map(x=>'<option value="'+x[0]+'"'+(x[0]===rg?' selected':'')+'>'+x[1]+'</option>').join('')+'</select>'+(rg==='custom'?'<input type="date" id="dp-desde" value="'+esc(S.ra||fecha(s))+'" aria-label="Desde"><input type="date" id="dp-hasta" value="'+esc(S.rb||fecha(new Date(e.getTime()-86400000)))+'" aria-label="Hasta">':'')+'<select id="dp-barbero" aria-label="Filtrar por barbero">'+opts+'</select><button type="button" class="btn sec" id="dp-exportar">Exportar CSV</button></div></header>'+
    '<p class="dp-note">Datos del negocio activo. La utilidad es estimada y no equivale al efectivo disponible ni al saldo de caja.</p><div class="dp-kpis">'+
    kpi('ingresos','Ventas netas',dinero(neto),'Después de descuentos')+kpi('recaudo','Recaudo registrado',dinero(recaudo),'Pagos recibidos en el periodo')+kpi('utilidad','Utilidad estimada',dinero(util),'Margen: '+margen.toFixed(1)+'%')+kpi('gastos','Gastos operativos',dinero(gast),'Sin compras ni liquidaciones')+kpi('operaciones','Ventas realizadas',nVentas,'Ticket promedio: '+dinero(ticket))+kpi('citas','Citas atendidas',atendidas,gestion+' pendientes o confirmadas')+'</div>'+
+   '<section class="dp-card" id="cumple-card" style="margin:14px 0" aria-live="polite"><h3>🎂 Próximos cumpleaños <span style="background:#eef2f7;border-radius:999px;padding:2px 10px;font-size:13px">0</span></h3><p class="dp-caption">Próximos 30 días</p><p class="mute">Buscando cumpleaños…</p></section>'+
    '<div class="dp-layout"><section class="dp-card" id="dp-grafica" aria-live="polite"></section><section class="dp-card"><h3>Rentabilidad del periodo</h3><p class="dp-caption">Composición del resultado estimado</p><table class="dp-table"><tbody><tr><td>Ventas brutas</td><td>'+dinero(bruto)+'</td></tr><tr><td>Descuentos</td><td>− '+dinero(descuentos)+'</td></tr><tr><td>Costo de productos</td><td>− '+dinero(costo)+'</td></tr><tr><td>Comisiones generadas</td><td>− '+dinero(com)+'</td></tr><tr><td>Gastos operativos</td><td>− '+dinero(gast)+'</td></tr><tr><td><b>Utilidad estimada</b></td><td><b>'+dinero(util)+'</b></td></tr></tbody></table><div class="dp-alert">No representa el efectivo disponible ni reemplaza el cierre de caja.</div></section></div>'+
    '<div class="dp-layout"><section class="dp-card"><h3>Operación de hoy</h3><p class="dp-caption">Actividad del día, independiente del periodo financiero</p><div class="dp-ops"><div class="dp-op"><small>Citas hoy</small><b>'+CT.length+'</b></div><div class="dp-op"><small>Por atender</small><b>'+hoyPend+'</b></div><div class="dp-op"><small>Atendidas</small><b>'+hoyAtend+'</b></div><div class="dp-op"><small>Barberos activos</small><b>'+activos+'</b></div></div><h3 style="margin-top:18px">Próximas citas</h3>'+(proximas.length?'<table class="dp-table"><tbody>'+proximas.map(x=>'<tr><td>'+esc(x.clientes?.nombre||'Cliente')+'<small>'+esc(x.barberos?.nombre||'Sin barbero')+' · '+esc(hora(x.inicio))+'</small></td><td><span class="dp-pill">'+esc(bonitoSeguro(x.estado))+'</span></td></tr>').join('')+'</tbody></table>':'<p class="dp-empty">No hay más citas hoy.</p>')+'</section>'+
    '<section class="dp-card"><h3>Estado de las citas</h3><p class="dp-caption">Distribución del periodo · '+C.length+' citas</p>'+citasHtml+'</section></div>'+
@@ -100,6 +114,7 @@ function crearModuloInicioCompleto(deps) {
    '<div class="dp-layout"><section class="dp-card"><h3>Servicios más vendidos</h3><p class="dp-caption">Valor vendido por servicio</p>'+ranking(topServicios)+'</section><section class="dp-card"><h3>Alertas de inventario</h3><p class="dp-caption">Productos iguales o por debajo del mínimo</p>'+(bajo.length?'<table class="dp-table"><tbody>'+bajo.slice(0,8).map(x=>'<tr><td>'+esc(x.nombre)+'</td><td>'+Number(x.existencias)+' / '+Number(x.stock_minimo)+' mín.</td></tr>').join('')+'</tbody></table>':'<p class="dp-empty">No hay productos por debajo del mínimo.</p>')+(bajo.length>8?'<p class="dp-caption">Y '+(bajo.length-8)+' productos más.</p>':'')+'</section></div>'+
    '<section class="dp-card"><h3>Últimas ventas del periodo</h3><p class="dp-caption">Ventas no anuladas</p>'+(recent.length?'<table class="dp-table"><tbody>'+recent.map(x=>'<tr><td>Venta '+esc(String(x.id).slice(0,8))+'<small>'+esc(new Date(x.fecha_hora).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))+'</small></td><td>'+dinero(x.total_venta)+'</td></tr>').join('')+'</tbody></table>':'<p class="dp-empty">No hay ventas en el periodo.</p>')+'</section>'+
    '<p class="dp-foot">Criterio: utilidad estimada = ventas netas − costo de productos vendidos − costo de obsequios ('+dinero(obsequios)+') − comisiones generadas − gastos operativos registrados. Los pagos se muestran por fecha de recaudo. Las compras de inventario y liquidaciones de comisiones se excluyen para evitar duplicidad.</p></section>';
+   cumpleanos();
    const pintar=key=>{const el=$('#dp-grafica');if(el)el.innerHTML=grafica(serie,key)};
    const cards=Array.from(main.querySelectorAll('[data-metric]'));cards.forEach(t=>t.addEventListener('click',()=>{cards.forEach(o=>{const a=o===t;o.classList.toggle('active',a);o.setAttribute('aria-pressed',String(a))});pintar(t.dataset.metric)}));pintar('ingresos');
    $('#dp-rango').onchange=x=>{S.rg=x.target.value;informe()};$('#dp-barbero').onchange=x=>{S.barberoDash=x.target.value;informe()};
@@ -165,18 +180,6 @@ function barras(titulo,datos,total){
  if(!datos.length)return '';
  const max=Math.max(1,...datos.map(x=>x.valor));
  return '<div class="dash-card"><h3>'+titulo+'</h3><p class="sub">Participación sobre el total del periodo</p><div class="dash-breakdown">'+datos.map(x=>'<div class="dash-break-row"><span>'+esc(x.nombre)+'</span><strong>'+dinero(x.valor)+'</strong><div class="dash-break-track"><i style="width:'+100*x.valor/max+'%"></i></div></div>').join('')+'</div></div>';
-}
-async function cumpleanos(){
- const caja=$('#cumple-card');if(!caja)return;
- const{data,error}=await sb.from('clientes').select('id,nombre,telefono,fecha_nacimiento').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').not('fecha_nacimiento','is',null).limit(5000);
- if(error){caja.innerHTML='<h3>🎂 Próximos cumpleaños</h3><p class="sub">No se pudieron cargar los cumpleaños.</p>';return}
- const zona=S.negocio?.zona_horaria||'America/Bogota',hoy=new Intl.DateTimeFormat('en-CA',{timeZone:zona}).format(new Date()),anio=Number(hoy.slice(0,4)),base=Date.UTC(anio,Number(hoy.slice(5,7))-1,Number(hoy.slice(8,10)));
- const lista=(data||[]).map(c=>{const[,m,d]=String(c.fecha_nacimiento).slice(0,10).split('-').map(Number);let f=Date.UTC(anio,m-1,d);if(f<base)f=Date.UTC(anio+1,m-1,d);return{c,f,dias:Math.round((f-base)/864e5)}}).filter(x=>x.dias<=30).sort((a,b)=>a.dias-b.dias||String(a.c.nombre).localeCompare(String(b.c.nombre)));
- const negocio=S.negocio?.nombre||'DH BARBER',cuando=n=>n===0?'Hoy':n===1?'Mañana':'En '+n+' días';
- const mensaje=nombre=>'Hola '+nombre+', ¡feliz cumpleaños de parte de '+negocio+'! 🎂 Queremos regalarte un corte básico y 50% de descuento en los demás servicios de la barbería. Pásate cuando quieras y reclama tu regalo.';
- const fila=x=>{const tel=String(x.c.telefono||'').replace(/\D/g,''),num=tel.length===10?'57'+tel:tel,nombre=String(x.c.nombre||'').trim()||'cliente',f=new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(x.f));
-  return '<div style="display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #e8edf3'+(x.dias<=2?';background:#fff8e6;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px':'')+'"><div><b>'+cuando(x.dias)+'</b><br><small class="mute">'+esc(f)+'</small></div><div><b>'+esc(nombre)+'</b><br><small class="mute">'+(tel?esc(x.c.telefono):'Sin teléfono')+'</small></div>'+(num.length>=7?'<a class="btn sec" style="text-decoration:none;white-space:nowrap" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent(mensaje(nombre))+'">WhatsApp</a>':'<span class="mute">—</span>')+'</div>'};
- caja.innerHTML='<h3>🎂 Próximos cumpleaños</h3><p class="sub">Próximos 30 días · Regalo: corte básico + 50% de descuento en otros servicios</p>'+(lista.length?lista.map(fila).join(''):'<p class="mute">No hay cumpleaños en los próximos 30 días. Guarda la fecha de cumpleaños en la ficha de cada cliente (Clientes → editar).</p>');
 }
 async function informe(){
  if(!document.getElementById('dashboard-chart-style')){const css=document.createElement('style');css.id='dashboard-chart-style';
@@ -311,7 +314,6 @@ async function informe(){
  <button type="button" class="dash-kpi" data-metric="citas" aria-pressed="false"><small>Citas atendidas</small><strong>${atendidas}</strong><em>${pendientesC} pendientes o confirmadas</em></button>
  <button type="button" class="dash-kpi" data-metric="gastos" aria-pressed="false"><small>Gastos operativos</small><strong>${dinero(gast)}</strong><em>${neto? (gast/neto*100).toFixed(1):'0.0'}% de ingresos</em></button>
  </div>
- <section class="dash-card" id="cumple-card" style="margin:14px 0" aria-live="polite"><h3>🎂 Próximos cumpleaños</h3><p class="sub">Cargando…</p></section>
  <div class="dash-grid">
  <section class="dash-card" id="dash-dynamic-graph" aria-live="polite"></section>
  <section class="dash-card"><h3>Rentabilidad del periodo</h3><p class="sub">Composición de ingresos y costos</p>
@@ -327,7 +329,6 @@ async function informe(){
  <div class="dash-section"><h3>Detalle de rentabilidad por producto</h3>${sec('',mg(D,x=>x.descripcion,'unidades',x=>x.tipo_item==='PRODUCTO').slice(0,8))}</div>
  <div class="dash-note">Criterio contable: la utilidad mostrada es estimada con ventas netas menos costo de productos vendidos, costo de obsequios (${dinero(obsequios)}), comisiones y gastos operativos registrados. Las compras de inventario y liquidaciones de comisiones no se descuentan otra vez para evitar duplicidad.</div>
  <div class="dash-section"><h3>Recaudo por cuenta</h3>${sec('',pc)}</div>`;
- cumpleanos();
  const metricas={
   ingresos:{titulo:'Comportamiento del negocio',descripcion:'Ventas por día y Gastos por día · últimos 14 días del periodo.',campo:'ventas',moneda:true},
   utilidad:{titulo:'Evolución de utilidad estimada',descripcion:'Ingresos diarios menos costos, comisiones y gastos operativos.',campo:'utilidad',moneda:true},
