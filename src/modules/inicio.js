@@ -166,6 +166,18 @@ function barras(titulo,datos,total){
  const max=Math.max(1,...datos.map(x=>x.valor));
  return '<div class="dash-card"><h3>'+titulo+'</h3><p class="sub">Participación sobre el total del periodo</p><div class="dash-breakdown">'+datos.map(x=>'<div class="dash-break-row"><span>'+esc(x.nombre)+'</span><strong>'+dinero(x.valor)+'</strong><div class="dash-break-track"><i style="width:'+100*x.valor/max+'%"></i></div></div>').join('')+'</div></div>';
 }
+async function cumpleanos(){
+ const caja=$('#cumple-card');if(!caja)return;
+ const{data,error}=await sb.from('clientes').select('id,nombre,telefono,fecha_nacimiento').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').not('fecha_nacimiento','is',null).limit(5000);
+ if(error){caja.innerHTML='<h3>🎂 Próximos cumpleaños</h3><p class="sub">No se pudieron cargar los cumpleaños.</p>';return}
+ const zona=S.negocio?.zona_horaria||'America/Bogota',hoy=new Intl.DateTimeFormat('en-CA',{timeZone:zona}).format(new Date()),anio=Number(hoy.slice(0,4)),base=Date.UTC(anio,Number(hoy.slice(5,7))-1,Number(hoy.slice(8,10)));
+ const lista=(data||[]).map(c=>{const[,m,d]=String(c.fecha_nacimiento).slice(0,10).split('-').map(Number);let f=Date.UTC(anio,m-1,d);if(f<base)f=Date.UTC(anio+1,m-1,d);return{c,f,dias:Math.round((f-base)/864e5)}}).filter(x=>x.dias<=30).sort((a,b)=>a.dias-b.dias||String(a.c.nombre).localeCompare(String(b.c.nombre)));
+ const negocio=S.negocio?.nombre||'DH BARBER',cuando=n=>n===0?'Hoy':n===1?'Mañana':'En '+n+' días';
+ const mensaje=nombre=>'Hola '+nombre+', ¡feliz cumpleaños de parte de '+negocio+'! 🎂 Queremos regalarte un corte básico y 50% de descuento en los demás servicios de la barbería. Pásate cuando quieras y reclama tu regalo.';
+ const fila=x=>{const tel=String(x.c.telefono||'').replace(/\D/g,''),num=tel.length===10?'57'+tel:tel,nombre=String(x.c.nombre||'').trim()||'cliente',f=new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(x.f));
+  return '<div style="display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #e8edf3'+(x.dias<=2?';background:#fff8e6;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px':'')+'"><div><b>'+cuando(x.dias)+'</b><br><small class="mute">'+esc(f)+'</small></div><div><b>'+esc(nombre)+'</b><br><small class="mute">'+(tel?esc(x.c.telefono):'Sin teléfono')+'</small></div>'+(num.length>=7?'<a class="btn sec" style="text-decoration:none;white-space:nowrap" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent(mensaje(nombre))+'">WhatsApp</a>':'<span class="mute">—</span>')+'</div>'};
+ caja.innerHTML='<h3>🎂 Próximos cumpleaños</h3><p class="sub">Próximos 30 días · Regalo: corte básico + 50% de descuento en otros servicios</p>'+(lista.length?lista.map(fila).join(''):'<p class="mute">No hay cumpleaños en los próximos 30 días. Guarda la fecha de cumpleaños en la ficha de cada cliente (Clientes → editar).</p>');
+}
 async function informe(){
  if(!document.getElementById('dashboard-chart-style')){const css=document.createElement('style');css.id='dashboard-chart-style';
  css.textContent=`
@@ -299,6 +311,7 @@ async function informe(){
  <button type="button" class="dash-kpi" data-metric="citas" aria-pressed="false"><small>Citas atendidas</small><strong>${atendidas}</strong><em>${pendientesC} pendientes o confirmadas</em></button>
  <button type="button" class="dash-kpi" data-metric="gastos" aria-pressed="false"><small>Gastos operativos</small><strong>${dinero(gast)}</strong><em>${neto? (gast/neto*100).toFixed(1):'0.0'}% de ingresos</em></button>
  </div>
+ <section class="dash-card" id="cumple-card" style="margin:14px 0" aria-live="polite"><h3>🎂 Próximos cumpleaños</h3><p class="sub">Cargando…</p></section>
  <div class="dash-grid">
  <section class="dash-card" id="dash-dynamic-graph" aria-live="polite"></section>
  <section class="dash-card"><h3>Rentabilidad del periodo</h3><p class="sub">Composición de ingresos y costos</p>
@@ -314,6 +327,7 @@ async function informe(){
  <div class="dash-section"><h3>Detalle de rentabilidad por producto</h3>${sec('',mg(D,x=>x.descripcion,'unidades',x=>x.tipo_item==='PRODUCTO').slice(0,8))}</div>
  <div class="dash-note">Criterio contable: la utilidad mostrada es estimada con ventas netas menos costo de productos vendidos, costo de obsequios (${dinero(obsequios)}), comisiones y gastos operativos registrados. Las compras de inventario y liquidaciones de comisiones no se descuentan otra vez para evitar duplicidad.</div>
  <div class="dash-section"><h3>Recaudo por cuenta</h3>${sec('',pc)}</div>`;
+ cumpleanos();
  const metricas={
   ingresos:{titulo:'Comportamiento del negocio',descripcion:'Ventas por día y Gastos por día · últimos 14 días del periodo.',campo:'ventas',moneda:true},
   utilidad:{titulo:'Evolución de utilidad estimada',descripcion:'Ingresos diarios menos costos, comisiones y gastos operativos.',campo:'utilidad',moneda:true},
