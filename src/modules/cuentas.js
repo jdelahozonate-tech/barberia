@@ -5,11 +5,11 @@ export function crearModuloCuentas(deps) {
  const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const desde=f=>f?new Date(f+'T00:00:00-05:00').toISOString():null;
  const suma=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);
- function movimientos(c,pagos,gastos,compras){
+ function movimientos(c,pagos,gastos,compras,unica){
   const d=c.fecha_saldo_inicial?new Date(desde(c.fecha_saldo_inicial)):null,despues=t=>!d||new Date(t)>=d;
   const ef=c.tipo==='EFECTIVO';
   const ing=pagos.filter(p=>despues(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&(ef?p.metodo_pago==='EFECTIVO':p.cuenta_id===c.id));
-  const sal=ef?[...gastos.filter(g=>despues(g.fecha_hora)&&g.metodo_pago==='EFECTIVO').map(g=>Number(g.valor)),...compras.filter(p=>despues(p.fecha_pago)&&p.metodo_pago==='EFECTIVO').map(p=>Number(p.valor_pago))]:[];
+  const sal=ef||unica?[...gastos.filter(g=>despues(g.fecha_hora)&&(g.metodo_pago==='EFECTIVO')===ef).map(g=>Number(g.valor)),...compras.filter(p=>despues(p.fecha_pago)&&(p.metodo_pago==='EFECTIVO')===ef).map(p=>Number(p.valor_pago))]:[];
   const ingresos=suma(ing,'valor_pago'),salidas=sal.reduce((s,v)=>s+v,0);
   return{ingresos,salidas,saldo:Number(c.saldo_inicial||0)+ingresos-salidas};
  }
@@ -24,15 +24,15 @@ export function crearModuloCuentas(deps) {
   const fallo=[rc,rp,rg,rk].find(r=>r.error);if(fallo)return toast('No fue posible cargar las cuentas: '+traducir(fallo.error.message),true);
   const lista=rc.data||[],pagos=rp.data||[],gastos=rg.data||[],compras=rk.data||[];
   const orden=c=>({EFECTIVO:0,NEQUI:1}[c.tipo]??2);lista.sort((a,b)=>orden(a)-orden(b)||a.nombre.localeCompare(b.nombre));
-  const tarjeta=c=>{const m=movimientos(c,pagos,gastos,compras),sin=!c.fecha_saldo_inicial;
+  const noEf=lista.filter(x=>x.tipo!=='EFECTIVO'&&x.estado==='ACTIVO'),tarjeta=c=>{const m=movimientos(c,pagos,gastos,compras,noEf.length===1&&noEf[0].id===c.id),sin=!c.fecha_saldo_inicial;
    return `<article class="cash-history-card" style="${c.estado==='ACTIVO'?'':'opacity:.6'}"><div class="cash-history-top"><strong>${esc(c.nombre)}</strong><span class="cash-difference balanced">${TIPOS[c.tipo]||'Otra cuenta'}</span></div>
    <small class="cash-history-note">${esc(c.detalle||'Sin detalle')}${c.estado==='ACTIVO'?'':' · Inactiva'}</small>
    <div class="cash-history-values"><span><small>Saldo inicial${sin?' (sin registrar)':' · '+esc(c.fecha_saldo_inicial)}</small><strong>${dinero(c.saldo_inicial||0)}</strong></span><span><small>Saldo actual</small><strong>${dinero(m.saldo)}</strong></span></div>
-   <div class="cash-history-values"><span><small>Entradas desde el saldo inicial</small><strong>${dinero(m.ingresos)}</strong></span><span><small>Salidas</small><strong>${c.tipo==='EFECTIVO'?dinero(m.salidas):'—'}</strong></span></div>
+   <div class="cash-history-values"><span><small>Entradas desde el saldo inicial</small><strong>${dinero(m.ingresos)}</strong></span><span><small>Salidas</small><strong>${c.tipo==='EFECTIVO'||(noEf.length===1&&noEf[0].id===c.id)?dinero(m.salidas):'—'}</strong></span></div>
    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-si="${c.id}">Saldo inicial</button><button class="btn sec" data-ed="${c.id}">Editar</button></div></article>`};
   main.innerHTML=`<section class="cash-shell"><header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Cuentas</h2><p>Registra con cuánto empieza cada cuenta y mira su saldo. El efectivo de la barbería es el que se usa para abrir la caja.</p></div><button class="btn" id="cu-nueva">＋ Nueva cuenta</button></header>
    <div class="cash-history-grid">${lista.length?lista.map(tarjeta).join(''):'<p class="empty">Aún no hay cuentas.</p>'}</div>
-   <p class="mute" style="margin-top:14px">Los pagos por Nequi o transferencia se suman a la cuenta que se elija al cobrar. Las salidas por transferencia no se asocian a una cuenta; solo se descuentan las de efectivo.</p></section>`;
+   <p class="mute" style="margin-top:14px">Todo lo que se cobra o se paga por transferencia (incluidas liquidaciones y anticipos) se asocia a la cuenta Nequi. Lo que se cobra o se paga en efectivo va a la cuenta Efectivo barbería.</p></section>`;
   $('#cu-nueva').onclick=()=>formCuenta(null);
   document.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>formSaldo(lista.find(c=>c.id===b.dataset.si)));
   document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>formCuenta(lista.find(c=>c.id===b.dataset.ed)));

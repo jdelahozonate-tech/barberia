@@ -867,7 +867,7 @@ test('el perfil BARBERO tiene menú propio, agenda y cobros de servicios pendien
   const sqlVentas = readFileSync(resolve(root, 'supabase/migrations/20261123195434_barbero_permisos_ventas.sql'), 'utf8');
   const sqlDetalles = readFileSync(resolve(root, 'supabase/migrations/20261123195435_barbero_permisos_detalles.sql'), 'utf8');
   const sqlPagos = readFileSync(resolve(root, 'supabase/migrations/20261123195436_barbero_permisos_pagos.sql'), 'utf8');
-  assert.ok(index.includes("['inicio','agenda','crearcliente','ventas','resumen','miscom','miperfil']"));
+  assert.ok(index.includes("['agenda','crearcliente','ventas','resumen','miscom','miperfil']"));
   assert.ok(index.includes("crearcliente:()=>crud('clientes')"));
   assert.match(agenda, /if\(t==='barberos'&&esBarbero\)q=q\.eq\('id',S\.perfil\.barbero_id\)/);
   assert.ok(catalogos.includes("soloCrearCliente=k==='clientes'&&S.perfil.rol==='BARBERO'"));
