@@ -120,10 +120,10 @@ async function nuevaVenta(pre,tipo='MIXTA'){
   if(existente?.length)return toast('Esta cita ya tiene una venta asociada.',true);
  }
  if(!esBarbero){const{data:cajaInicial,error:errorCajaInicial}=await sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle();if(errorCajaInicial)return toast(traducir(errorCajaInicial.message),true);if(!cajaInicial?.id)return toast('Para registrar una venta, primero abre la caja.',true)}
- const consultas=[['clientes','id,nombre'],['barberos','id,nombre,modelo_pago,porcentaje_comision'],['servicios','id,nombre,precio'],['productos','id,nombre,precio_venta,costo_unitario,vendible'],['cuentas','id,nombre,detalle']].filter(([t])=>!esBarbero||!['productos','cuentas'].includes(t));
+ const consultas=[['clientes','id,nombre'],['barberos','id,nombre,modelo_pago,porcentaje_comision'],['servicios','id,nombre,precio'],['productos','id,nombre,precio_venta,costo_unitario,vendible'],['cuentas','id,nombre,detalle,tipo,estado']].filter(([t])=>!esBarbero||t!=='productos');
  const respuestas=await Promise.all(consultas.map(([t,campos])=>{let q=sb.from(t).select(campos).eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO');if(t==='productos')q=q.eq('vendible',true);return q.order('nombre')}));
  const fallo=respuestas.find(r=>r.error);if(fallo)return toast(traducir(fallo.error.message),true);
- const[cl,barberosCargados,se,productosCargados=[],cuentasCargadas=[]]=respuestas.map(r=>r.data||[]),ba=esBarbero?barberosCargados.filter(x=>x.id===S.perfil.barbero_id):barberosCargados,pr=esBarbero?[]:productosCargados,cu=esBarbero?[]:cuentasCargadas;
+ const[cl,barberosCargados,se,productosCargados=[],cuentasCargadas=[]]=respuestas.map(r=>r.data||[]),ba=esBarbero?barberosCargados.filter(x=>x.id===S.perfil.barbero_id):barberosCargados,pr=esBarbero?[]:productosCargados,cu=cuentasCargadas.filter(x=>x.tipo!=='EFECTIVO'&&x.estado==='ACTIVO');
  if(!se.length&&!pr.length)return toast('Primero crea un servicio o un producto.',true);
  const todos=[...se.map(x=>({k:'s:'+x.id,n:x.nombre,p:Number(x.precio)})),...pr.map(x=>({k:'p:'+x.id,n:x.nombre,p:Number(x.precio_venta)}))];
  const items=todos.filter(x=>tipo==='PRODUCTOS'?x.k.startsWith('p:'):tipo==='SERVICIOS'?x.k.startsWith('s:'):true);
@@ -142,8 +142,8 @@ async function nuevaVenta(pre,tipo='MIXTA'){
  <div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Cobrar</button></div></form>`;
  dlg.showModal();$('#cx').onclick=()=>dlg.close();
  const calc=()=>{const L=[...document.querySelectorAll('#lns .ln')].map(l=>({i:items.find(x=>x.k===l.querySelector('select').value),q:Number(l.querySelector('input').value)}));const br=L.reduce((s,l)=>s+(l.i?l.i.p*l.q:NaN),0),ds=Number($('#v3').value);return{L,br,ds,t:br-ds}};
- const pagos=()=>[...document.querySelectorAll('#pgs .ln')].map(l=>({m:l.querySelector('select').value,v:Number(l.querySelector('input').value)||0,c:l.querySelector('.cu').value||null})).filter(x=>x.v>0);
- const pagosEl=$('#pgs');if(pagosEl)pagosEl.onchange=e=>{if(e.target.tagName==='SELECT'&&!e.target.classList.contains('cu'))e.target.closest('.ln').querySelector('.cu').hidden=e.target.value==='EFECTIVO'||!cu.length};
+ const pagos=()=>[...document.querySelectorAll('#pgs .ln')].map(l=>({m:l.querySelector('select').value,v:Number(l.querySelector('input').value)||0,c:l.querySelector('.cu').value||(l.querySelector('select').value!=='EFECTIVO'&&cu.length===1?cu[0].id:null)})).filter(x=>x.v>0);
+ const pagosEl=$('#pgs');if(pagosEl)pagosEl.onchange=e=>{if(e.target.tagName==='SELECT'&&!e.target.classList.contains('cu')){const q=e.target.closest('.ln').querySelector('.cu'),ef=e.target.value==='EFECTIVO';q.hidden=ef||cu.length<2;q.value=ef?'':(cu.length===1?cu[0].id:q.value)}};
  const ref=()=>{const c=calc(),f=$('#pgs .ln input');$('#tt').textContent='Total: '+dinero(c.t);
   if(f&&!f.dataset.m&&document.querySelectorAll('#pgs .ln').length===1)f.value=Math.max(0,c.t);
   const rec=pagos().reduce((s,x)=>s+x.v,0),fiado=!!$('#vfiado')?.checked,estado=$('#fl');if(estado)estado.textContent=rec<c.t?(fiado?'Saldo a crédito: ':'Falta por cobrar: ')+dinero(c.t-rec):rec>c.t?'Sobran '+dinero(rec-c.t):'Pago completo'};

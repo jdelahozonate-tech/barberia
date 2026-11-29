@@ -8,10 +8,13 @@ async function caja(){
  if(!cj){
   const{data:historial,error:errorHistorial}=await sb.from('cajas').select('*').eq('negocio_id',nid).eq('estado_caja','CERRADA').order('fecha_cierre',{ascending:false}).limit(8);
   if(errorHistorial)return toast(errorHistorial.message,true);
+  let sugerido={valor:0,nota:'Cuenta el efectivo que hay físicamente y escríbelo aquí.'};
+  if(historial?.length&&historial[0].efectivo_contado!=null)sugerido={valor:Number(historial[0].efectivo_contado),nota:'Sugerido: lo que se contó en el último cierre. Cámbialo si hoy empiezas con otro valor.'};
+  else{const{data:ce}=await sb.from('cuentas').select('saldo_inicial').eq('negocio_id',nid).eq('tipo','EFECTIVO').eq('estado','ACTIVO').limit(1).maybeSingle();if(ce&&Number(ce.saldo_inicial)>0)sugerido={valor:Number(ce.saldo_inicial),nota:'Sugerido: el saldo inicial de la cuenta Efectivo barbería.'}}
   main.innerHTML=`<section class="cash-shell">
    <header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Caja</h2><p>Abre un turno para registrar y controlar el dinero de la barbería.</p></div><span class="cash-state closed"><i></i>Caja cerrada</span></header>
    <section class="cash-open-panel"><div class="cash-open-copy"><span class="cash-panel-icon">▣</span><div><h3>Iniciar una nueva caja</h3><p>Registra cuánto efectivo tienes físicamente al comenzar. Este valor será la base para calcular el efectivo esperado al cierre.</p></div></div>
-    <form id="cash-open-form" class="cash-open-form"><label for="si">Efectivo inicial</label><div class="cash-money-input"><span>$</span><input id="si" type="number" min="0" step="1" value="0" inputmode="decimal" required></div><button class="btn" id="ab">Abrir caja</button></form>
+    <form id="cash-open-form" class="cash-open-form"><label for="si">Efectivo inicial</label><div class="cash-money-input"><span>$</span><input id="si" type="number" min="0" step="1" value="${sugerido.valor}" inputmode="decimal" required></div><small class="mute">${esc(sugerido.nota)}</small><button class="btn" id="ab">Abrir caja</button></form>
    </section>
    <section class="cash-history"><div class="cash-section-heading"><div><span class="cash-eyebrow">SEGUIMIENTO</span><h3>Últimos cierres</h3></div><span class="cash-count">${historial?.length||0} registros</span></div>
     ${historial?.length?'<div class="cash-history-grid">'+historial.map(c=>{const dif=Number(c.diferencia||0);return '<article class="cash-history-card"><div class="cash-history-top"><strong>'+new Date(c.fecha_cierre||c.fecha_apertura).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+'</strong><span class="cash-difference '+(dif===0?'balanced':dif>0?'surplus':'shortage')+'">'+(dif>0?'+':'')+dinero(dif)+'</span></div><div class="cash-history-values"><span><small>Efectivo esperado</small><strong>'+dinero(c.efectivo_esperado??0)+'</strong></span><span><small>Efectivo contado</small><strong>'+dinero(c.efectivo_contado??0)+'</strong></span></div><small class="cash-history-note">'+(c.observaciones?esc(c.observaciones):'Sin observaciones')+'</small></article>'}).join('')+'</div>':'<div class="cash-empty"><span>▣</span><strong>Aún no hay cierres registrados</strong><p>Cuando cierres tu primer turno, aquí podrás consultar el resultado y las diferencias.</p></div>'}
@@ -235,7 +238,9 @@ async function comisiones(){
  $('#liq-historial').onclick=()=>historialLiquidaciones();
  document.querySelectorAll('[data-liquidar]').forEach(b=>b.onclick=()=>prepararLiquidacion(b.dataset.liquidar,P[b.dataset.liquidar],!!rc.data?.id));
 }
+async function efectivoDisponible(){const{data,error}=await sb.rpc('efectivo_en_caja');return error||data===null||data===undefined?null:Number(data)}
 function prepararLiquidacion(id,p,cajaAbierta){
+ let efectivoCaja=null;
  const anticipoDisponible=p.anticipos,neto=Math.max(0,p.t-anticipoDisponible);
  const filas=p.L.slice().sort((a,b)=>new Date(a.ventas.fecha_hora)-new Date(b.ventas.fecha_hora)).map(x=>'<div class="liquidation-detail-row"><span><strong>'+esc(x.descripcion||'Servicio')+'</strong><small>'+new Date(x.ventas.fecha_hora).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+' · '+(x.porcentaje_comision_aplicado||0)+'% · '+Number(x.cantidad||1)+' unidad(es)</small></span><strong>'+dinero(x.comision_generada)+'</strong></div>').join('');
  dlg.innerHTML='<form id="liq-form" class="liquidation-form"><header><span class="liquidation-eyebrow">CIERRE DIARIO</span><h2>Liquidar a '+esc(p.n)+'</h2><p>Revisa los servicios cobrados antes de confirmar.</p></header>'+
@@ -250,9 +255,10 @@ function prepararLiquidacion(id,p,cajaAbierta){
   '<label>Dinero que se entrega hoy<input type="number" id="liq-pago" min="0" step="0.01" value="'+(cajaAbierta?neto:0)+'" inputmode="decimal"></label>'+
   '<label>Método de pago<select id="liq-metodo">'+METODOS+'</select></label>'+
   '<label>Observaciones<textarea id="liq-observaciones" rows="2" placeholder="Observaciones de la liquidación"></textarea></label>'+
-  '<p class="liquidation-hint" id="liq-saldo"></p>'+
+  '<p class="liquidation-hint" id="liq-efectivo"></p><p class="liquidation-hint" id="liq-saldo"></p>'+
   '<div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
  dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();transferenciasLiquidacion(p);
+ if(cajaAbierta)efectivoDisponible().then(v=>{efectivoCaja=v;if(!dlg.open)return;const h=$('#liq-efectivo');if(h)h.textContent=v===null?'':'Efectivo disponible en caja: '+dinero(v)+'. No se puede pagar en efectivo más de ese valor.'});
  const calc=()=>{
   const descuento=Number($('#liq-descuento').value)||0,pago=Number($('#liq-pago').value)||0;
   const anticipoAplicado=Math.min(anticipoDisponible,Math.max(0,p.t-descuento)),total=Math.max(0,p.t-descuento-anticipoAplicado),saldo=Math.max(0,total-pago);
@@ -269,6 +275,7 @@ function prepararLiquidacion(id,p,cajaAbierta){
   if(c.descuento>0&&motivo.length<3)return toast('Indica el motivo del descuento.',true);
   if(!Number.isFinite(c.pago)||c.pago<0||c.pago>c.total)return toast('El pago de hoy no puede superar el neto.',true);
   if(c.pago>0&&!cajaAbierta)return toast('Abre Caja para registrar el pago. También puedes dejar el pago en cero y liquidar el saldo después.',true);
+  if(c.pago>0&&$('#liq-metodo').value==='EFECTIVO'){const ef=await efectivoDisponible();if(ef!==null&&c.pago>ef)return toast('No hay suficiente efectivo en caja. Disponible: '+dinero(ef)+'. Paga con transferencia o registra primero el ingreso de efectivo.',true)}
   b.disabled=true;
   const descuentos=c.descuento>0?[{valor:c.descuento,motivo}]:[];
   const{data,error}=await sb.rpc('liquidar_barbero',{p_barbero_id:id,p_fecha:$('#liq-fecha').value,p_descuentos:descuentos,p_pago_inicial:c.pago,p_metodo_pago:$('#liq-metodo').value,p_observaciones:$('#liq-observaciones').value.trim()||null});
@@ -288,6 +295,7 @@ async function registrarAnticipo(barberos){
   e.preventDefault();const b=$('#ant-guardar');if(b.disabled)return;
   const valor=Number($('#ant-valor').value),motivo=$('#ant-motivo').value.trim();
   if(!(valor>0)||motivo.length<3)return toast('Revisa el valor y el motivo del anticipo.',true);
+  if($('#ant-metodo').value==='EFECTIVO'){const ef=await efectivoDisponible();if(ef===null)return toast('Abre la caja antes de entregar un anticipo.',true);if(valor>ef)return toast('No hay suficiente efectivo en caja. Disponible: '+dinero(ef)+'.',true)}
   b.disabled=true;
   const{error}=await sb.rpc('registrar_anticipo_barbero',{p_barbero_id:$('#ant-barbero').value,p_valor:valor,p_motivo:motivo,p_metodo_pago:$('#ant-metodo').value});
   if(error){b.disabled=false;return toast(traducir(error.message),true)}
