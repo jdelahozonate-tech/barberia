@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v35/);
+  assert.match(sw, /barberia-v36/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v35/);
+  assert.match(sw, /barberia-v36/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -711,7 +711,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v35/);
+  assert.match(sw, /barberia-v36/);
 });
 
 
@@ -899,4 +899,15 @@ test('Inicio muestra la tarjeta de próximos cumpleaños con WhatsApp y regalo',
   assert.match(inicio, /Próximos cumpleaños/);
   assert.match(inicio, /corte básico y 50% de descuento/);
   assert.match(inicio, /wa\.me\//);
+});
+
+test('el cuadre de caja y la liquidación muestran el detalle de transferencias solo como información', () => {
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  assert.match(finanzas, /function bloqueTransferencias\(/);
+  assert.match(finanzas, /<details class="transfer-info">/);
+  assert.match(finanzas, /bloqueTransferencias\(ingresos,'Solo informativo: las transferencias no entran en el efectivo/);
+  assert.match(finanzas, /bloqueTransferencias\(ingresos,'Solo informativo: no se cuentan en el arqueo/);
+  assert.match(finanzas, /id="liq-transf"/);
+  assert.match(finanzas, /eq\('metodo_pago','TRANSFERENCIA'\)\.in\('venta_id'/);
+  assert.doesNotMatch(finanzas.slice(finanzas.indexOf('function bloqueTransferencias('), finanzas.indexOf('function detallePagos(')), /\.(insert|update|upsert|delete|rpc)\(/);
 });

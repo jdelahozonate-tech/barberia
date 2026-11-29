@@ -62,6 +62,7 @@ async function caja(){
     <div><span>Compras pagadas en efectivo</span><strong class="negative">−${dinero(cEf)}</strong></div>
     <div class="cash-balance-total"><span>Efectivo que debe haber</span><strong>${dinero(esp)}</strong></div>
    </div>
+   ${bloqueTransferencias(ingresos,'Solo informativo: las transferencias no entran en el efectivo del cajón.')}
   </section>
   <section class="cash-income-section"><div class="cash-section-heading"><div><span class="cash-eyebrow">RECAUDO</span><h3>Ingresos por método de pago</h3></div><span class="cash-count">${dinero(totalIngresos)}</span></div>
    <div class="cash-method-grid">${Object.entries(por).length?Object.entries(por).map(([m,v])=>'<button type="button" class="cash-method-card" data-m="'+esc(m)+'"><span>'+esc(bonito(m))+'</span><strong>'+dinero(v)+'</strong><small>Ver movimientos →</small></button>').join(''):'<div class="cash-empty compact">Todavía no hay ingresos registrados.</div>'}</div>
@@ -80,6 +81,7 @@ async function caja(){
  $('#ce').onclick=()=>{
   dlg.innerHTML=`<form id="df" class="cash-close-form"><header><span class="cash-eyebrow">CIERRE DE TURNO</span><h2>Arqueo y cierre de caja</h2><p>Cuenta únicamente el efectivo físico que tienes en el cajón.</p></header>
    <div class="cash-close-summary"><span>Efectivo esperado</span><strong>${dinero(esp)}</strong></div>
+   ${bloqueTransferencias(ingresos,'Solo informativo: no se cuentan en el arqueo del efectivo.')}
    <label for="ct">Efectivo contado físicamente</label><input id="ct" type="number" min="0" step="1" inputmode="decimal" placeholder="Escribe el valor contado" required>
    <div class="cash-close-difference" id="cash-difference"><span>Diferencia</span><strong>Ingresa el efectivo contado</strong></div>
    <label for="co">Observaciones del cierre <small>(opcional)</small></label><textarea id="co" rows="3" placeholder="Anota novedades, faltantes o sobrantes..."></textarea>
@@ -238,6 +240,7 @@ function prepararLiquidacion(id,p,cajaAbierta){
  const filas=p.L.slice().sort((a,b)=>new Date(a.ventas.fecha_hora)-new Date(b.ventas.fecha_hora)).map(x=>'<div class="liquidation-detail-row"><span><strong>'+esc(x.descripcion||'Servicio')+'</strong><small>'+new Date(x.ventas.fecha_hora).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+' · '+(x.porcentaje_comision_aplicado||0)+'% · '+Number(x.cantidad||1)+' unidad(es)</small></span><strong>'+dinero(x.comision_generada)+'</strong></div>').join('');
  dlg.innerHTML='<form id="liq-form" class="liquidation-form"><header><span class="liquidation-eyebrow">CIERRE DIARIO</span><h2>Liquidar a '+esc(p.n)+'</h2><p>Revisa los servicios cobrados antes de confirmar.</p></header>'+
   '<div class="liquidation-breakdown">'+filas+'</div>'+
+  '<div id="liq-transf"></div>'+
   '<label>Fecha de liquidación<input type="date" id="liq-fecha" value="'+fechaLiquidacion()+'" required></label>'+
   '<div class="liquidation-summary-line"><span>Comisiones generadas</span><strong>'+dinero(p.t)+'</strong></div>'+
   '<div class="liquidation-summary-line"><span>Anticipos disponibles para aplicar</span><strong class="liquidation-deduction">-'+dinero(anticipoDisponible)+'</strong></div>'+
@@ -249,7 +252,7 @@ function prepararLiquidacion(id,p,cajaAbierta){
   '<label>Observaciones<textarea id="liq-observaciones" rows="2" placeholder="Observaciones de la liquidación"></textarea></label>'+
   '<p class="liquidation-hint" id="liq-saldo"></p>'+
   '<div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
- dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();
+ dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();transferenciasLiquidacion(p);
  const calc=()=>{
   const descuento=Number($('#liq-descuento').value)||0,pago=Number($('#liq-pago').value)||0;
   const anticipoAplicado=Math.min(anticipoDisponible,Math.max(0,p.t-descuento)),total=Math.max(0,p.t-descuento-anticipoAplicado),saldo=Math.max(0,total-pago);
@@ -341,6 +344,28 @@ async function misComisiones(){
 }
 
 
+function bloqueTransferencias(L,nota){
+ const T=(L||[]).filter(p=>p.metodo_pago==='TRANSFERENCIA').sort((a,b)=>new Date(b.fecha_hora)-new Date(a.fecha_hora)),total=T.reduce((s,p)=>s+Number(p.valor_pago||0),0);
+ if(!T.length)return '<div class="transfer-info"><div class="transfer-sum"><span>Transferencias recibidas</span><strong>'+dinero(0)+'</strong></div></div>';
+ const nombreCuenta=p=>p.cuentas?p.cuentas.nombre+(p.cuentas.detalle?' ('+p.cuentas.detalle+')':''):'Sin cuenta registrada',por={};
+ T.forEach(p=>{const n=nombreCuenta(p);por[n]=(por[n]||0)+Number(p.valor_pago||0)});
+ const fh=d=>new Date(d).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ return '<details class="transfer-info"><summary class="transfer-sum"><span>Transferencias recibidas <small>· '+T.length+' pago'+(T.length===1?'':'s')+' · toca para ver el detalle</small></span><strong>'+dinero(total)+'</strong></summary><div class="transfer-body">'+
+  '<div class="transfer-group">Por cuenta</div>'+Object.entries(por).map(([n,v])=>'<div class="transfer-row"><span>'+esc(n)+'</span><strong>'+dinero(v)+'</strong></div>').join('')+
+  '<div class="transfer-group">Movimientos</div>'+T.map(p=>'<div class="transfer-row"><span>'+esc(p.ventas?.clientes?.nombre||'Cliente de paso')+'<small>'+fh(p.fecha_hora)+' · '+esc(nombreCuenta(p))+'</small></span><strong>'+dinero(p.valor_pago)+'</strong></div>').join('')+
+  '<small class="transfer-note">'+esc(nota||'Solo informativo.')+'</small></div></details>';
+}
+async function transferenciasLiquidacion(p){
+ const caja=document.querySelector('#liq-transf');if(!caja)return;
+ const ids=[...new Set(p.L.map(x=>x.ventas?.id).filter(Boolean))],T=[];
+ for(let i=0;i<ids.length;i+=60){
+  const{data,error}=await sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,cuentas(nombre,detalle),ventas(clientes(nombre))').eq('negocio_id',S.perfil.negocio_id).eq('estado_pago','REGISTRADO').eq('metodo_pago','TRANSFERENCIA').in('venta_id',ids.slice(i,i+60));
+  if(error){caja.innerHTML='';return}
+  T.push(...(data||[]));
+ }
+ if(document.querySelector('#liq-transf')!==caja)return;
+ caja.innerHTML=bloqueTransferencias(T,'Transferencias con las que se pagaron estos servicios. Solo informativo: no cambia el valor de la liquidación.');
+}
 function detallePagos(m,L){
  const por={};L.forEach(p=>{const n=p.cuentas?p.cuentas.nombre+(p.cuentas.detalle?' ('+p.cuentas.detalle+')':''):'Sin cuenta registrada';por[n]=(por[n]||0)+Number(p.valor_pago)});
  dlg.innerHTML=`<h2>Cobrado en ${bonito(m).toLowerCase()}</h2><p class="tot">${dinero(L.reduce((t,p)=>t+Number(p.valor_pago),0))}</p>
