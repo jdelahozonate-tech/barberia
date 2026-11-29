@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v36/);
+  assert.match(sw, /barberia-v37/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v36/);
+  assert.match(sw, /barberia-v37/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -711,7 +711,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v36/);
+  assert.match(sw, /barberia-v37/);
 });
 
 
@@ -867,7 +867,7 @@ test('el perfil BARBERO tiene menú propio, agenda y cobros de servicios pendien
   const sqlVentas = readFileSync(resolve(root, 'supabase/migrations/20261123195434_barbero_permisos_ventas.sql'), 'utf8');
   const sqlDetalles = readFileSync(resolve(root, 'supabase/migrations/20261123195435_barbero_permisos_detalles.sql'), 'utf8');
   const sqlPagos = readFileSync(resolve(root, 'supabase/migrations/20261123195436_barbero_permisos_pagos.sql'), 'utf8');
-  assert.ok(index.includes("['inicio','agenda','crearcliente','ventas','miscom','miperfil']"));
+  assert.ok(index.includes("['inicio','agenda','crearcliente','ventas','resumen','miscom','miperfil']"));
   assert.ok(index.includes("crearcliente:()=>crud('clientes')"));
   assert.match(agenda, /if\(t==='barberos'&&esBarbero\)q=q\.eq\('id',S\.perfil\.barbero_id\)/);
   assert.ok(catalogos.includes("soloCrearCliente=k==='clientes'&&S.perfil.rol==='BARBERO'"));
@@ -910,4 +910,13 @@ test('el cuadre de caja y la liquidación muestran el detalle de transferencias 
   assert.match(finanzas, /id="liq-transf"/);
   assert.match(finanzas, /eq\('metodo_pago','TRANSFERENCIA'\)\.in\('venta_id'/);
   assert.doesNotMatch(finanzas.slice(finanzas.indexOf('function bloqueTransferencias('), finanzas.indexOf('function detallePagos(')), /\.(insert|update|upsert|delete|rpc)\(/);
+});
+
+test('módulo de cuentas, resumen del día del barbero y control de efectivo en caja', () => {
+  const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const fin = readFileSync(new URL('../src/modules/finanzas.js', import.meta.url), 'utf8');
+  const mig = readFileSync(new URL('../supabase/migrations/20261129000000_cuentas_caja_clientes_barbero.sql', import.meta.url), 'utf8');
+  assert.ok(idx.includes("['cuentas','Cuentas',1]") && idx.includes('crearModuloCuentas') && idx.includes('crearModuloResumen'));
+  assert.ok(fin.includes("rpc('efectivo_en_caja')") && fin.includes('No hay suficiente efectivo en caja'));
+  assert.ok(mig.includes('efectivo_en_caja') && mig.includes('cambiar_porcentaje_barbero') && mig.includes('cliente_es_de_mi_barbero'));
 });
