@@ -29,11 +29,12 @@ export function crearModuloCuentas(deps) {
    <small class="cash-history-note">${esc(c.detalle||'Sin detalle')}${c.estado==='ACTIVO'?'':' · Inactiva'}</small>
    <div class="cash-history-values"><span><small>Saldo inicial${sin?' (sin registrar)':' · '+esc(c.fecha_saldo_inicial)}</small><strong>${dinero(c.saldo_inicial||0)}</strong></span><span><small>Saldo actual</small><strong>${dinero(m.saldo)}</strong></span></div>
    <div class="cash-history-values"><span><small>Entradas desde el saldo inicial</small><strong>${dinero(m.ingresos)}</strong></span><span><small>Salidas</small><strong>${c.tipo==='EFECTIVO'||(noEf.length===1&&noEf[0].id===c.id)?dinero(m.salidas):'—'}</strong></span></div>
-   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-mv="${c.id}">Movimientos</button><button class="btn sec" data-si="${c.id}">Saldo inicial</button><button class="btn sec" data-ed="${c.id}">Editar</button></div></article>`};
+   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-mv="${c.id}">Movimientos</button><button class="btn sec" data-rt="${c.id}">Retirar dinero</button><button class="btn sec" data-si="${c.id}">Saldo inicial</button><button class="btn sec" data-ed="${c.id}">Editar</button></div></article>`};
   main.innerHTML=`<section class="cash-shell"><header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Cuentas</h2><p>Registra con cuánto empieza cada cuenta y mira su saldo. El efectivo de la barbería es el que se usa para abrir la caja.</p></div><button class="btn" id="cu-nueva">＋ Nueva cuenta</button></header>
    <div class="cash-history-grid">${lista.length?lista.map(tarjeta).join(''):'<p class="empty">Aún no hay cuentas.</p>'}</div>
    <p class="mute" style="margin-top:14px">Todo lo que se cobra o se paga por transferencia (incluidas liquidaciones y anticipos) se asocia a la cuenta Nequi. Lo que se cobra o se paga en efectivo va a la cuenta Efectivo barbería.</p></section>`;
   $('#cu-nueva').onclick=()=>formCuenta(null);
+  document.querySelectorAll('[data-rt]').forEach(b=>{const c=lista.find(x=>x.id===b.dataset.rt);b.onclick=()=>formRetiro(c,movimientos(c,pagos,gastos,compras,noEf.length===1&&noEf[0].id===c.id).saldo)});
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>detalle(lista.find(c=>c.id===b.dataset.mv),noEf.length===1&&noEf[0].id===b.dataset.mv));
   document.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>formSaldo(lista.find(c=>c.id===b.dataset.si)));
   document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>formCuenta(lista.find(c=>c.id===b.dataset.ed)));
@@ -66,6 +67,15 @@ async function detalle(c,unica,rango){
   const nuevo=o=>detalle(c,unica,{desde:$('#mv-d').value,hasta:$('#mv-h').value,tipo:$('#mv-t').value,...o});
   $('#mv-volver').onclick=cuentas;$('#mv-d').onchange=()=>nuevo();$('#mv-h').onchange=()=>nuevo();$('#mv-t').onchange=()=>nuevo();
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const k=b.dataset.r,x=new Date();x.setDate(x.getDate()-6);nuevo(k==='hoy'?{desde:hoyS,hasta:hoyS}:k==='7'?{desde:x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'),hasta:hoyS}:k==='mes'?{desde:hoyS.slice(0,8)+'01',hasta:hoyS}:{desde:'',hasta:''})});
+ }
+ function formRetiro(c,saldo){
+  dlg.innerHTML=`<form id="df"><h2>Retirar dinero · ${esc(c.nombre)}</h2><p class="mute">Saldo actual: <strong>${dinero(saldo)}</strong>. El retiro queda registrado como salida de esta cuenta y en la caja abierta.</p><label for="rt_v">Valor a retirar (COP)</label><input id="rt_v" type="number" min="1" step="1" inputmode="decimal" required><label for="rt_m">Motivo</label><input id="rt_m" maxlength="180" placeholder="Ej. Retiro del dueño, consignación" required><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Retirar</button></div></form>`;
+  dlg.showModal();$('#cx').onclick=()=>dlg.close();
+  let g=false;$('#df').onsubmit=async e=>{e.preventDefault();if(g)return;const v=Number($('#rt_v').value),m=$('#rt_m').value.trim();
+   if(!(v>0))return toast('Escribe un valor mayor que cero.',true);if(m.length<3)return toast('Escribe el motivo del retiro.',true);
+   if(v>saldo)return toast('No puedes retirar más del saldo de la cuenta ('+dinero(saldo)+').',true);
+   g=true;const{error}=await sb.rpc('retirar_dinero_cuenta',{p_cuenta_id:c.id,p_valor:v,p_motivo:m});
+   if(error){g=false;return toast(traducir(error.message),true)}dlg.close();toast('Retiro registrado');cuentas()};
  }
  function formSaldo(c){
   dlg.innerHTML=`<form id="df"><h2>Saldo inicial · ${esc(c.nombre)}</h2><p class="mute">Registra con cuánto dinero empieza esta cuenta y desde qué fecha. Los movimientos anteriores a esa fecha no se suman.</p><label for="cs_v">Saldo inicial (COP)</label><input id="cs_v" type="number" min="0" step="1" inputmode="decimal" value="${Number(c.saldo_inicial||0)}" required><label for="cs_f">Fecha del saldo inicial</label><input id="cs_f" type="date" value="${esc(c.fecha_saldo_inicial||hoy())}" required><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Guardar</button></div></form>`;

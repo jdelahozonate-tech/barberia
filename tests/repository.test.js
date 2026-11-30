@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v38/);
+  assert.match(sw, /barberia-v39/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v38/);
+  assert.match(sw, /barberia-v39/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -711,7 +711,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v38/);
+  assert.match(sw, /barberia-v39/);
 });
 
 
@@ -919,4 +919,11 @@ test('módulo de cuentas, resumen del día del barbero y control de efectivo en 
   assert.ok(idx.includes("['cuentas','Cuentas',1]") && idx.includes('crearModuloCuentas') && idx.includes('crearModuloResumen'));
   assert.ok(fin.includes("rpc('efectivo_en_caja')") && fin.includes('No hay suficiente efectivo en caja'));
   assert.ok(mig.includes('efectivo_en_caja') && mig.includes('cambiar_porcentaje_barbero') && mig.includes('cliente_es_de_mi_barbero'));
+});
+
+test('las cuentas permiten retirar dinero con validación de saldo', () => {
+  const c = readFileSync(new URL('../src/modules/cuentas.js', import.meta.url), 'utf8');
+  const m = readFileSync(new URL('../supabase/migrations/20261129010000_retiro_dinero_cuenta.sql', import.meta.url), 'utf8');
+  assert.ok(c.includes("rpc('retirar_dinero_cuenta'") && c.includes('Retirar dinero'));
+  assert.ok(m.includes("'RETIRO'") && m.includes('efectivo_en_caja'));
 });
