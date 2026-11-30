@@ -97,22 +97,29 @@ async function agenda(){
 }
 async function nuevaCita(){
  const esBarbero=S.perfil.rol==='BARBERO';
- const rs=await Promise.all([['clientes','id,nombre'],['barberos','id,nombre'],['servicios','id,nombre,duracion_minutos']].map(([t,s])=>{let q=sb.from(t).select(s).eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO');if(t==='barberos'&&esBarbero)q=q.eq('id',S.perfil.barbero_id);return q.order('nombre')}));
+ const rs=await Promise.all([['clientes','id,nombre,telefono'],['barberos','id,nombre'],['servicios','id,nombre,duracion_minutos']].map(([t,s])=>{let q=sb.from(t).select(s).eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO');if(t==='barberos'&&esBarbero)q=q.eq('id',S.perfil.barbero_id);return q.order('nombre')}));
  const fallo=rs.find(r=>r.error);if(fallo)return toast(traducir(fallo.error.message),true);
  const[cl,ba,se]=rs.map(r=>r.data||[]);
  if(!cl.length||!ba.length||!se.length)return toast('Antes de agendar crea al menos un cliente, un barbero y un servicio.',true);
  const loc=S.dia+'T09:00';
- const op=a=>a.map(o=>`<option value="${o.id}">${esc(o.nombre)}</option>`).join('');
+ const op=a=>a.map(o=>`<option value="${o.id}">${esc(o.nombre)}${o.telefono?' · '+esc(o.telefono):''}</option>`).join('');
  dlg.innerHTML=`<form id="df"><h2>Nueva cita</h2>
- <label for="a1">Cliente</label><select id="a1" name="cliente_id" required>${op(cl)}</select>
+ <label for="a1q">Cliente</label><input id="a1q" type="search" placeholder="Buscar por nombre o teléfono" autocomplete="off" aria-label="Buscar cliente"><select id="a1" name="cliente_id" required>${op(cl)}</select><small class="mute" id="a1n">${cl.length} cliente${cl.length===1?'':'s'}</small>
  <label for="a2">Servicio</label><select id="a2" name="servicio_id" required>${op(se)}</select>
  ${esBarbero?'<input type="hidden" id="a3" name="barbero_id" value="'+esc(S.perfil.barbero_id||'')+'">':'<label for="a3">Barbero</label><select id="a3" name="barbero_id" required>'+op(ba)+'</select>'}
  <label for="a4">Fecha y hora</label><input id="a4" name="inicio" type="datetime-local" min="${valorLocal(new Date()).slice(0,16)}" value="${loc}" required>
  <label for="a5">Observaciones</label><textarea id="a5" name="observaciones" rows="2"></textarea>
  <div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Agendar cita</button></div></form>`;
  dlg.showModal();$('#cx').onclick=()=>dlg.close();
+ const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+ $('#a1q').oninput=e=>{const q=norm(e.target.value),dig=q.replace(/\D/g,''),sel=$('#a1').value;
+  const r=q?cl.filter(c=>norm(c.nombre).includes(q)||(dig&&String(c.telefono||'').replace(/\D/g,'').includes(dig))):cl;
+  $('#a1').innerHTML=r.length?op(r):'<option value="">Sin resultados</option>';
+  if(r.some(c=>c.id===sel))$('#a1').value=sel;
+  $('#a1n').textContent=r.length+' cliente'+(r.length===1?'':'s')+(q?' encontrado'+(r.length===1?'':'s'):'')};
  let guardando=false;
  $('#df').onsubmit=async e=>{e.preventDefault();if(guardando)return;guardando=true;const boton=e.target.querySelector('button[type="submit"],button:not([type])');if(boton)boton.disabled=true;const f=Object.fromEntries(new FormData(e.target));
+  if(!f.cliente_id){guardando=false;if(boton)boton.disabled=false;return toast('Busca y elige el cliente de la cita.',true)}
   const i=instanteNegocio(f.inicio),dur=Number(se.find(s=>s.id===f.servicio_id)?.duracion_minutos||0),fin=new Date(i.getTime()+dur*6e4);
   const pasado=validarInicioFuturo(i);if(pasado){guardando=false;if(boton)boton.disabled=false;return toast(pasado,true)}
   if(!Number.isFinite(i.getTime())||!dur){guardando=false;if(boton)boton.disabled=false;return toast('La fecha o duración del servicio no es válida.',true)}
