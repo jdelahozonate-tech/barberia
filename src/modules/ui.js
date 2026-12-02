@@ -55,12 +55,12 @@ export function abrirDetalle(dlg, esc, { titulo, sub = '', filas = [], total = n
 
 // ---- Gráficas SVG y piezas del panel gerencial ----
 export const compacto = n => { const a = Math.abs(n), s = n < 0 ? '−' : ''; return a >= 1e6 ? s + (a / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace('.0', '') + ' M' : a >= 1e3 ? s + Math.round(a / 1e3) + ' k' : s + Math.round(a); };
-export function lineaSVG(labels, series, { alto = 230 } = {}) {
- const W = 680, H = alto, L = 54, R = 12, T = 12, B = 28, n = labels.length;
+export function lineaSVG(labels, series, { ancho = 680, alto = 230 } = {}) {
+ const W = ancho, H = alto, L = 54, R = 12, T = 12, B = 28, n = labels.length;
  const todos = series.flatMap(s => s.vals), max = Math.max(1, ...todos), min = Math.min(0, ...todos), rng = max - min || 1;
  const x = i => L + (n <= 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)), y = v => T + (H - T - B) * (1 - (v - min) / rng);
- const grid = [0, 1, 2, 3, 4].map(k => { const v = min + rng * k / 4; return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e8eef2"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="13" fill="#7a8794">${compacto(v)}</text>`; }).join('');
- const paso = Math.ceil(n / 7), xl = labels.map((l, i) => i % paso === 0 || i === n - 1 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="13" fill="#7a8794">${l}</text>` : '').join('');
+ const grid = [0, 1, 2, 3, 4].map(k => { const v = min + rng * k / 4; return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e8eef2"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#7a8794">${compacto(v)}</text>`; }).join('');
+ const paso = Math.ceil(n / 7), xl = labels.map((l, i) => i % paso === 0 || i === n - 1 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#7a8794">${l}</text>` : '').join('');
  const ruta = s => s.vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
  const cero = min < 0 ? `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#94a3b8" stroke-dasharray="4 3"/>` : '';
  const capas = series.map((s, k) => `<defs><linearGradient id="g${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".28"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient></defs>${k === 0 && n > 1 ? `<path d="${ruta(s)} L${x(n - 1)} ${y(Math.max(0, min))} L${x(0)} ${y(Math.max(0, min))}Z" fill="url(#g${k})"/>` : ''}<path d="${ruta(s)}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>${n <= 31 ? s.vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="#fff" stroke="${s.color}" stroke-width="2"/>`).join('') : ''}`).join('');
@@ -81,9 +81,9 @@ export function donutSVG(partes, centro, sub) {
  const arcos = partes.filter(p => p.v > 0).map(p => { const a = p.v / tot * Math.PI * 2, a2 = ang + Math.min(a, Math.PI * 2 - .001), P = (rr, t) => [c + rr * Math.cos(t), c + rr * Math.sin(t)], g = a > Math.PI ? 1 : 0; const [x1, y1] = P(R, ang), [x2, y2] = P(R, a2), [x3, y3] = P(r, a2), [x4, y4] = P(r, ang); ang += a; return `<path d="M${x1} ${y1}A${R} ${R} 0 ${g} 1 ${x2} ${y2}L${x3} ${y3}A${r} ${r} 0 ${g} 0 ${x4} ${y4}Z" fill="${p.c}"/>`; }).join('');
  return `<svg viewBox="0 0 180 180" class="rx-donut" role="img">${arcos || '<circle cx="90" cy="90" r="58" fill="none" stroke="#e8eef2" stroke-width="24"/>'}<text x="90" y="88" text-anchor="middle" font-size="17" font-weight="800" fill="#0f2a2a">${centro}</text><text x="90" y="104" text-anchor="middle" font-size="9" fill="#7a8794">${sub}</text></svg>`;
 }
-export function barrasVSVG(labels, vals, { color = '#167d68', destacar = -1 } = {}) {
- const W = 680, H = 170, L = 8, B = 22, T = 10, n = labels.length, max = Math.max(1, ...vals), bw = (W - L * 2) / n;
- return `<svg viewBox="0 0 ${W} ${H}" class="rx-svg" role="img">${vals.map((v, i) => { const h = (H - T - B) * v / max; return `<rect x="${L + i * bw + bw * .18}" y="${H - B - h}" width="${bw * .64}" height="${Math.max(v > 0 ? 2 : 0, h)}" rx="4" fill="${i === destacar ? '#e2a04b' : color}" opacity="${v ? 1 : .25}"><title>${labels[i]}: ${v}</title></rect><text x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="13" fill="#7a8794">${labels[i]}</text>`; }).join('')}</svg>`;
+export function barrasVSVG(labels, vals, { color = '#167d68', destacar = -1, ancho = 680 } = {}) {
+ const W = ancho, H = 170, L = 8, B = 22, T = 10, n = labels.length, max = Math.max(1, ...vals), bw = (W - L * 2) / n;
+ return `<svg viewBox="0 0 ${W} ${H}" class="rx-svg" role="img">${vals.map((v, i) => { const h = (H - T - B) * v / max; return `<rect x="${L + i * bw + bw * .18}" y="${H - B - h}" width="${bw * .64}" height="${Math.max(v > 0 ? 2 : 0, h)}" rx="4" fill="${i === destacar ? '#e2a04b' : color}" opacity="${v ? 1 : .25}"><title>${labels[i]}: ${v}</title></rect><text x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#7a8794">${labels[i]}</text>`; }).join('')}</svg>`;
 }
 export const CSS_PANEL = `
 .rx-chips{display:flex;gap:6px;flex-wrap:wrap}.rx-chip{all:unset;cursor:pointer;padding:7px 12px;border-radius:99px;border:1px solid #d5dee5;background:#fff;color:#33485a;font-size:12px;font-weight:700}

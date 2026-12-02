@@ -108,8 +108,8 @@ export function crearModuloPanel(deps) {
     <div class="rx-card"><h3>Servicios más vendidos</h3><p class="rx-sub">Por ingresos generados.</p>${servs.length ? servs.map(s => `<div class="rx-row" style="cursor:default"><span><b>${esc(s.n)}</b><div class="rx-bar"><i style="width:${100 * s.v / maxS}%"></i></div></span><span class="v">${dinero(s.v)}</span></div>`).join('') : '<p class="rx-empty">Sin servicios vendidos.</p>'}${prods.length ? '<h3 style="margin:14px 0 6px;font-size:14px">Productos con más utilidad</h3>' + prods.map(s => `<div class="rx-row" style="cursor:default"><span><b>${esc(s.n)}</b></span><span class="v pos">${dinero(s.v)}</span></div>`).join('') : ''}</div>
    </div>
    <div class="rx-grid">
-    <div class="rx-card"><h3>Horas pico</h3><p class="rx-sub">Número de ventas por hora del día. En naranja, la hora más fuerte.</p>${barrasVSVG(hs.map(i => i + 'h'), hs.map(i => hora[i]), { destacar: c.V.length ? hs.indexOf(pico) : -1 })}</div>
-    <div class="rx-card"><h3>Ventas por día de la semana</h3><p class="rx-sub">Qué días te dejan más dinero.</p>${barrasVSVG(semOrden.map(i => DIAS[i]), semOrden.map(i => Math.round(sem[i])), { color: '#2f6fd1', destacar: c.V.length ? semOrden.indexOf(mejorSem) : -1 })}</div>
+    <div class="rx-card"><h3>Horas pico</h3><p class="rx-sub">Número de ventas por hora del día. En naranja, la hora más fuerte.</p><div id="pn-bh"></div></div>
+    <div class="rx-card"><h3>Ventas por día de la semana</h3><p class="rx-sub">Qué días te dejan más dinero.</p><div id="pn-bs"></div></div>
    </div>
    <div class="rx-card"><h3>Agenda y asistencia</h3><p class="rx-sub">${c.C.length} citas · ${noshowPct.toFixed(0)}% no asistió.</p>${est.map(e => `<div class="rx-row" style="cursor:default"><span><b>${e.n}</b><div class="rx-bar"><i style="width:${c.C.length ? 100 * e.v / c.C.length : 0}%"></i></div></span><span class="v">${e.v}</span></div>`).join('')}</div>
    <p class="rx-note">Ganancia = ventas netas − comisiones − costo de productos y obsequios − gastos operativos. Es una utilidad estimada: no equivale al saldo de caja. Las compras de inventario y los pagos de liquidaciones no se descuentan otra vez.</p></section>`;
@@ -117,8 +117,13 @@ export function crearModuloPanel(deps) {
   $('#pn-gan').onclick=()=>document.querySelector('nav button[data-v="ganancia"]')?.click();
   const pinta = () => { const m = S.pm || 'ven', ser = m === 'gan' ? [{ name: 'Ganancia', color: COL.gan, vals: serie.map(s => s.gan) }, { name: 'Ventas', color: '#b8c7d6', vals: serie.map(s => s.ven) }] : [{ name: mets[m][0], color: mets[m][1], vals: serie.map(s => s[m]) }];
    if (serie.length < 2) { $('#pn-tend').innerHTML = `<p class="rx-empty">Con un solo día no hay tendencia. Elige "Semana", "Mes" o "30 días".</p>`; $('#pn-leg').innerHTML = ''; return; }
-   $('#pn-tend').innerHTML = lineaSVG(etq, ser); activarTooltip($('#pn-tend'), etq, ser, dinero); $('#pn-leg').innerHTML = ser.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join(''); };
-  pinta();
+   const wT = Math.max(300, Math.round($('#pn-tend').clientWidth || 680)); $('#pn-tend').innerHTML = lineaSVG(etq, ser, { ancho: wT, alto: wT < 500 ? 220 : 250 }); activarTooltip($('#pn-tend'), etq, ser, dinero); $('#pn-leg').innerHTML = ser.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join(''); };
+  const pintaBarras = () => { const w = Math.max(300, Math.round($('#pn-bh')?.clientWidth || 680)); if ($('#pn-bh')) $('#pn-bh').innerHTML = barrasVSVG(hs.map(i => i + 'h'), hs.map(i => hora[i]), { destacar: c.V.length ? hs.indexOf(pico) : -1, ancho: w }); if ($('#pn-bs')) $('#pn-bs').innerHTML = barrasVSVG(semOrden.map(i => DIAS[i]), semOrden.map(i => Math.round(sem[i])), { color: '#2f6fd1', destacar: c.V.length ? semOrden.indexOf(mejorSem) : -1, ancho: w }); };
+  pinta(); pintaBarras();
+  // Redibuja las gráficas si cambia el tamaño de la pantalla o se gira el dispositivo.
+  if (S._pnResize) window.removeEventListener('resize', S._pnResize);
+  let tmr; S._pnResize = () => { if (!$('#pn-tend')) { window.removeEventListener('resize', S._pnResize); return; } clearTimeout(tmr); tmr = setTimeout(() => { pinta(); pintaBarras(); }, 150); };
+  window.addEventListener('resize', S._pnResize);
   document.querySelectorAll('.rx [data-m]').forEach(e => e.onclick = () => { S.pm = e.dataset.m; document.querySelectorAll('.rx [data-m]').forEach(x => x.classList.toggle('on', x === e)); pinta(); });
   const fv = v => ({ t: v.clientes?.nombre || 'Cliente de paso', s: new Date(v.fecha_hora).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + (v.barberos?.nombre || 'Sin barbero'), v: dinero(v.total_venta) });
   const det = {

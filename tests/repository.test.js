@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v45/);
+  assert.match(sw, /barberia-v46/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v45/);
+  assert.match(sw, /barberia-v46/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -711,7 +711,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v45/);
+  assert.match(sw, /barberia-v46/);
 });
 
 
@@ -956,4 +956,17 @@ test('panel gerencial nuevo: comparación, gráficas y lecturas automáticas', (
   assert.match(p, /lineaSVG/);
   assert.match(h, /crearModuloPanel/);
   assert.match(h, /const inicio = \(\) => ADM\.includes/);
+});
+
+test('la app se adapta al dispositivo: clasificación, atributos y estilos por tipo de pantalla', async () => {
+  const { clasificar } = await import('../src/shared/dispositivo.js');
+  assert.deepEqual(clasificar(390, 844), { disp: 'movil', orient: 'vertical' });
+  assert.deepEqual(clasificar(844, 390), { disp: 'tablet', orient: 'horizontal' });
+  assert.equal(clasificar(768, 1024).disp, 'tablet');
+  assert.equal(clasificar(1366, 768).disp, 'portatil');
+  assert.equal(clasificar(1920, 1080).disp, 'escritorio');
+  const h = readFileSync(resolve(root, 'index.html'), 'utf8');
+  assert.match(h, /aplicarDispositivo\(\)/);
+  assert.match(h, /html\[data-disp="escritorio"\]/);
+  assert.match(h, /html\[data-touch="si"\]/);
 });
