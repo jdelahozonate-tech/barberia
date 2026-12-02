@@ -727,6 +727,36 @@ main:has(.inventory-shell){max-width:1480px;padding:26px 28px 110px}
 .ct-date{font-size:13px;color:var(--mute)}.ct-concept{display:grid;gap:2px;min-width:0}.ct-concept small{color:var(--mute)}.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.num.bal{color:var(--ink)}
 .ct-empty{padding:28px;text-align:center}.ct-note{color:var(--mute);font-size:13px;margin:0}
 @media(max-width:760px){.ct-head h2{font-size:24px}.ct-grid{grid-template-columns:1fr}.ct-th{display:none}.ct-row{grid-template-columns:1fr auto;gap:4px 12px}.ct-date{grid-column:1/-1;order:3;font-size:12px}.ct-concept{order:1}.num{order:2;grid-column:2;grid-row:1}.num.out:empty,.num.in:empty{display:none}.num.bal{display:none}}
+
+/* ===== Adaptación automática por dispositivo (ver src/shared/dispositivo.js) ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:clip}
+body{overflow-x:hidden}
+img,svg,video{max-width:100%}
+main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+/* Pantalla táctil: objetivos de toque cómodos y sin zoom automático al escribir en iOS */
+@media(min-width:900px){nav.nav{bottom:0;overflow-y:auto}}
+html[data-touch="si"] input,html[data-touch="si"] select,html[data-touch="si"] textarea{font-size:16px;min-height:46px}
+html[data-touch="si"] .btn,html[data-touch="si"] nav.nav button,html[data-touch="si"] .rx-chip,html[data-touch="si"] .link{min-height:44px}
+html[data-touch="si"] .rx-row{padding-top:13px;padding-bottom:13px}
+@media(hover:none){.rx-kpi:hover{transform:none;box-shadow:0 2px 8px rgba(15,42,42,.05)}}
+/* Celular: ventanas como hoja inferior, ocupando todo el ancho */
+html[data-disp="movil"][data-orient="vertical"] dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:18px 18px 0 0;max-height:94dvh;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+/* Celular girado: poco alto disponible */
+html[data-bajo="si"] .rx-hero{padding:12px 16px}html[data-bajo="si"] .rx-big{font-size:24px;margin-top:6px}
+html[data-bajo="si"] dialog{max-height:97dvh;padding:14px}
+html[data-bajo="si"] #toast{bottom:16px}
+/* Tablet: más aire y tarjetas en dos columnas */
+html[data-disp="tablet"] main{padding-top:20px}
+html[data-disp="tablet"] .rx-kpis.k8{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-disp="tablet"] dialog{width:min(560px,calc(100vw - 48px))}
+/* Portátil y escritorio: aprovechar el ancho */
+html[data-disp="portatil"] main{max-width:1180px}
+html[data-disp="escritorio"] main{max-width:1440px;padding-top:24px}
+html[data-disp="escritorio"] nav.nav{width:250px}html[data-disp="escritorio"] .wrap{padding-left:250px}
+html[data-disp="escritorio"] .rx{max-width:1360px}html[data-disp="escritorio"] .rx-kpis.k8{grid-template-columns:repeat(8,minmax(0,1fr))}
+html[data-disp="escritorio"] .rx-kpi{padding:14px 12px}html[data-disp="escritorio"] .rx-kpi strong{font-size:19px}
+html[data-disp="escritorio"] dialog{width:min(600px,calc(100vw - 48px))}
+.rx{max-width:1100px}html[data-disp="portatil"] .rx{max-width:1120px}
 </style>
 </head>
 <body>
@@ -735,6 +765,8 @@ main:has(.inventory-shell){max-width:1480px;padding:26px 28px 110px}
 <script type="module">
 import { sb } from "./src/lib/supabase.js";
 import { esc, fecha, hora, bonito, traducir, waNum } from "./src/shared/utils.js";
+import { aplicarDispositivo } from "./src/shared/dispositivo.js";
+aplicarDispositivo();
 import { crearConfigCatalogos } from "./src/config/catalogos.js";
 import { crearModuloCatalogos } from "./src/modules/catalogos.js";
 import { crearModuloProductos } from "./src/modules/productos.js";
