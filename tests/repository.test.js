@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v43/);
+  assert.match(sw, /barberia-v44/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v43/);
+  assert.match(sw, /barberia-v44/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -711,7 +711,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v43/);
+  assert.match(sw, /barberia-v44/);
 });
 
 
@@ -821,11 +821,11 @@ test('Caja presenta un panel estructurado de ingresos, egresos, arqueo e histori
   const index = readFileSync(resolve(root, 'index.html'), 'utf8');
   assert.match(finanzas, /cash-shell/);
   assert.match(finanzas, /cash-metrics/);
-  assert.match(finanzas, /Efectivo esperado en caja/);
-  assert.match(finanzas, /Ingresos por método de pago/);
+  assert.match(finanzas, /Efectivo que debe haber en el cajón/);
+  assert.match(finanzas, /Recibido por transferencia/);
   assert.match(finanzas, /Movimientos de caja/);
   assert.match(finanzas, /Pagos a proveedores/);
-  assert.match(finanzas, /cash-history-grid/);
+  assert.match(finanzas, /historialVista/);
   assert.match(finanzas, /cash-difference/);
   assert.match(finanzas, /Efectivo contado físicamente/);
   assert.match(finanzas, /\.eq\('caja_id',cj\.id\)/);
@@ -905,8 +905,8 @@ test('el cuadre de caja y la liquidación muestran el detalle de transferencias 
   const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
   assert.match(finanzas, /function bloqueTransferencias\(/);
   assert.match(finanzas, /<details class="transfer-info">/);
-  assert.match(finanzas, /bloqueTransferencias\(ingresos,'Solo informativo: las transferencias no entran en el efectivo/);
-  assert.match(finanzas, /bloqueTransferencias\(ingresos,'Solo informativo: no se cuentan en el arqueo/);
+  assert.match(finanzas, /bloqueTransferencias\(ingresos,'Entran directo a la cuenta Nequi/);
+  assert.match(finanzas, /bloqueTransferencias\(ingresos,'Solo informativo: ya están en la cuenta/);
   assert.match(finanzas, /id="liq-transf"/);
   assert.match(finanzas, /eq\('metodo_pago','TRANSFERENCIA'\)\.in\('venta_id'/);
   assert.doesNotMatch(finanzas.slice(finanzas.indexOf('function bloqueTransferencias('), finanzas.indexOf('function detallePagos(')), /\.(insert|update|upsert|delete|rpc)\(/);
@@ -935,4 +935,16 @@ test('reporte de ganancia, resumen interactivo y cliente de paso del barbero', (
   assert.ok(i.includes('ir-ganancia'));
   assert.ok(r.includes('abrirDetalle') && r.includes('Por cobrar'));
   assert.ok(v.includes('!f.cliente_id&&!cobroPendienteBarbero'));
+});
+
+test('flujo de caja: base en 0 editable, sale del efectivo de la oficina y el efectivo entra al cerrar', () => {
+  const f = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8'), c = readFileSync(resolve(root, 'src/modules/cuentas.js'), 'utf8');
+  const m = readFileSync(resolve(root, 'supabase/migrations/20261202000000_caja_base_sale_de_efectivo_oficina.sql'), 'utf8');
+  assert.match(f, /id="si" type="number" min="0" step="1" value="0"/);
+  assert.doesNotMatch(f, /Sugerido: lo que se contó/);
+  assert.match(f, /rpc\('efectivo_oficina'\)/);
+  assert.match(c, /efectivo_contado/);
+  assert.match(c, /Base para abrir la caja/);
+  assert.match(m, /efectivo_oficina/);
+  assert.match(m, /BEFORE INSERT ON public\.cajas/);
 });
