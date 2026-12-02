@@ -6,21 +6,16 @@ async function caja(){
  const {data:cj,error:errorCaja}=await sb.from('cajas').select('*').eq('negocio_id',nid).eq('estado_caja','ABIERTA').maybeSingle();
  if(errorCaja)return toast(errorCaja.message,true);
  if(!cj){
-  const{data:historial,error:errorHistorial}=await sb.from('cajas').select('*').eq('negocio_id',nid).eq('estado_caja','CERRADA').order('fecha_cierre',{ascending:false}).limit(8);
-  if(errorHistorial)return toast(errorHistorial.message,true);
-  let sugerido={valor:0,nota:'Cuenta el efectivo que hay físicamente y escríbelo aquí.'};
-  if(historial?.length&&historial[0].efectivo_contado!=null)sugerido={valor:Number(historial[0].efectivo_contado),nota:'Sugerido: lo que se contó en el último cierre. Cámbialo si hoy empiezas con otro valor.'};
-  else{const{data:ce}=await sb.from('cuentas').select('saldo_inicial').eq('negocio_id',nid).eq('tipo','EFECTIVO').eq('estado','ACTIVO').limit(1).maybeSingle();if(ce&&Number(ce.saldo_inicial)>0)sugerido={valor:Number(ce.saldo_inicial),nota:'Sugerido: el saldo inicial de la cuenta Efectivo barbería.'}}
+  const[{data:ultima},{data:oficinaRaw}]=await Promise.all([sb.from('cajas').select('fecha_cierre,efectivo_contado,diferencia').eq('negocio_id',nid).eq('estado_caja','CERRADA').order('fecha_cierre',{ascending:false}).limit(1),sb.rpc('efectivo_oficina')]);
+  const oficina=oficinaRaw==null?null:Number(oficinaRaw),u=ultima?.[0];
   main.innerHTML=`<section class="cash-shell">
-   <header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Caja</h2><p>Abre un turno para registrar y controlar el dinero de la barbería.</p></div><span class="cash-state closed"><i></i>Caja cerrada</span></header>
-   <section class="cash-open-panel"><div class="cash-open-copy"><span class="cash-panel-icon">▣</span><div><h3>Iniciar una nueva caja</h3><p>Registra cuánto efectivo tienes físicamente al comenzar. Este valor será la base para calcular el efectivo esperado al cierre.</p></div></div>
-    <form id="cash-open-form" class="cash-open-form"><label for="si">Efectivo inicial</label><div class="cash-money-input"><span>$</span><input id="si" type="number" min="0" step="1" value="${sugerido.valor}" inputmode="decimal" required></div><small class="mute">${esc(sugerido.nota)}</small><button class="btn" id="ab">Abrir caja</button></form>
+   <header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Caja</h2><p>Abre un turno para registrar ventas, gastos y pagos en efectivo.</p></div><div class="cash-head-actions"><button class="btn sec" id="cash-hist">Historial de caja</button><span class="cash-state closed"><i></i>Caja cerrada</span></div></header>
+   <section class="cash-open-panel"><div class="cash-open-copy"><span class="cash-panel-icon">▣</span><div><h3>Abrir caja</h3><p>Escribe la base con la que empieza el turno. Ese dinero sale del efectivo de la oficina y vuelve a la oficina cuando cierres la caja.</p></div></div>
+    <form id="cash-open-form" class="cash-open-form"><label for="si">Base de apertura</label><div class="cash-money-input"><span>$</span><input id="si" type="number" min="0" step="1" value="0" inputmode="decimal" required></div><small class="mute">Efectivo disponible en la oficina: <strong>${oficina===null?'—':dinero(oficina)}</strong>. Tú decides con cuánto abrir.</small><button class="btn" id="ab">Abrir caja</button></form>
    </section>
-   <section class="cash-history"><div class="cash-section-heading"><div><span class="cash-eyebrow">SEGUIMIENTO</span><h3>Últimos cierres</h3></div><span class="cash-count">${historial?.length||0} registros</span></div>
-    ${historial?.length?'<div class="cash-history-grid">'+historial.map(c=>{const dif=Number(c.diferencia||0);return '<article class="cash-history-card"><div class="cash-history-top"><strong>'+new Date(c.fecha_cierre||c.fecha_apertura).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+'</strong><span class="cash-difference '+(dif===0?'balanced':dif>0?'surplus':'shortage')+'">'+(dif>0?'+':'')+dinero(dif)+'</span></div><div class="cash-history-values"><span><small>Efectivo esperado</small><strong>'+dinero(c.efectivo_esperado??0)+'</strong></span><span><small>Efectivo contado</small><strong>'+dinero(c.efectivo_contado??0)+'</strong></span></div><small class="cash-history-note">'+(c.observaciones?esc(c.observaciones):'Sin observaciones')+'</small></article>'}).join('')+'</div>':'<div class="cash-empty"><span>▣</span><strong>Aún no hay cierres registrados</strong><p>Cuando cierres tu primer turno, aquí podrás consultar el resultado y las diferencias.</p></div>'}
-   </section></section>`;
-  $('#cash-open-form').onsubmit=async e=>{e.preventDefault();const b=$('#ab');if(b.disabled)return;const inicial=Number($('#si').value);if(!Number.isFinite(inicial)||inicial<0)return toast('El saldo inicial debe ser un valor válido y no negativo.',true);b.disabled=true;const{error}=await sb.from('cajas').insert({negocio_id:nid,usuario_apertura:S.perfil.id,saldo_inicial:inicial});if(error){b.disabled=false;return toast(error.message,true)}toast('Caja abierta correctamente');caja()};
-  await historialCaja();
+   ${u?`<p class="cash-last">Último cierre: ${new Date(u.fecha_cierre).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})} · contado ${dinero(u.efectivo_contado??0)}${Number(u.diferencia||0)?' · diferencia '+dinero(u.diferencia):' · cuadrado'}</p>`:''}</section>`;
+  $('#cash-hist').onclick=historialVista;
+  $('#cash-open-form').onsubmit=async e=>{e.preventDefault();const b=$('#ab');if(b.disabled)return;const inicial=Number($('#si').value);if(!Number.isFinite(inicial)||inicial<0)return toast('La base debe ser un valor válido y no negativo.',true);if(oficina!==null&&inicial>oficina)return toast('La base ('+dinero(inicial)+') supera el efectivo disponible en la oficina ('+dinero(oficina)+'). Ajusta el saldo en Cuentas o baja la base.',true);b.disabled=true;const{error}=await sb.from('cajas').insert({negocio_id:nid,usuario_apertura:S.perfil.id,saldo_inicial:inicial});if(error){b.disabled=false;return toast(error.message,true)}toast('Caja abierta. La base salió del efectivo de la oficina.');caja()};
   return;
  }
  const[rp,rg,rc]=await Promise.all([
@@ -49,46 +44,45 @@ async function caja(){
  ].sort((a,b)=>new Date(b.fecha)-new Date(a.fecha));
  const totalMovimientos=movimientos.length;
  const htmlMovimientos=lista=>lista.length?lista.map(m=>'<article class="cash-movement"><span class="cash-movement-icon '+m.tipo+'">'+(m.tipo==='ingreso'?'↙':m.tipo==='gasto'?'↗':'▤')+'</span><span class="cash-movement-info"><strong>'+esc(m.titulo)+'</strong><small>'+esc(m.detalle)+(m.cuenta?' · '+esc(m.cuenta):'')+'</small><small>'+fmtFecha(m.fecha)+'</small></span><strong class="cash-movement-value '+(m.tipo==='ingreso'?'positive':'negative')+'">'+(m.tipo==='ingreso'?'+':'−')+dinero(m.valor)+'</strong></article>').join(''):'<div class="cash-empty"><span>↔</span><strong>No hay movimientos para mostrar</strong><p>Los ingresos, gastos y pagos a proveedores aparecerán aquí durante el turno.</p></div>';
+ const trans=ingresos.filter(p=>p.metodo_pago==='TRANSFERENCIA'),totalTrans=suma(trans,'valor_pago');
  main.innerHTML=`<section class="cash-shell">
-  <header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Caja del turno</h2><p>Abierta el ${fmtFecha(cj.fecha_apertura)} · Controla ingresos, egresos y efectivo disponible.</p></div><span class="cash-state open"><i></i>En operación</span></header>
+  <header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Caja del turno</h2><p>Abierta el ${fmtFecha(cj.fecha_apertura)} · Base de apertura ${dinero(cj.saldo_inicial)}</p></div><div class="cash-head-actions"><button class="btn sec" id="cash-hist">Historial de caja</button><span class="cash-state open"><i></i>En operación</span></div></header>
   <section class="cash-metrics">
-   <article class="cash-metric cash-metric-primary"><span class="cash-metric-label">Efectivo esperado en caja</span><strong>${dinero(esp)}</strong><small>Saldo inicial + ingresos en efectivo − egresos en efectivo</small></article>
-   <article class="cash-metric"><span class="cash-metric-label">Total recaudado</span><strong>${dinero(totalIngresos)}</strong><small>${ingresos.length} pagos registrados</small></article>
-   <article class="cash-metric"><span class="cash-metric-label">Total de egresos</span><strong>${dinero(totalEgresos)}</strong><small>Gastos y pagos a proveedores</small></article>
-   <article class="cash-metric"><span class="cash-metric-label">Movimientos</span><strong>${totalMovimientos}</strong><small>Durante este turno</small></article>
+   <article class="cash-metric cash-metric-primary"><span class="cash-metric-label">Efectivo que debe haber en el cajón</span><strong>${dinero(esp)}</strong><small>Base + cobros en efectivo − gastos y pagos en efectivo</small></article>
+   <article class="cash-metric"><span class="cash-metric-label">Cobrado en efectivo</span><strong>${dinero(por.EFECTIVO||0)}</strong><small>Entra a la cuenta al cerrar la caja</small></article>
+   <article class="cash-metric"><span class="cash-metric-label">Recibido por transferencia</span><strong>${dinero(totalTrans)}</strong><small>Ya está en la cuenta, no en el cajón</small></article>
+   <article class="cash-metric"><span class="cash-metric-label">Egresos del turno</span><strong>${dinero(totalEgresos)}</strong><small>Gastos y pagos a proveedores</small></article>
   </section>
-  <section class="cash-balance-panel"><div class="cash-section-heading"><div><span class="cash-eyebrow">ARQUEO DE EFECTIVO</span><h3>¿Cómo se calcula el efectivo?</h3></div><span class="cash-balance-badge">Solo efectivo</span></div>
+  <section class="cash-balance-panel"><div class="cash-section-heading"><div><span class="cash-eyebrow">ARQUEO DE EFECTIVO</span><h3>Efectivo del cajón</h3></div><span class="cash-balance-badge">Solo efectivo</span></div>
    <div class="cash-balance-lines">
-    <div><span>Efectivo inicial</span><strong>${dinero(cj.saldo_inicial)}</strong></div>
-    <div><span>Ingresos en efectivo</span><strong class="positive">+${dinero(por.EFECTIVO||0)}</strong></div>
+    <div><span>Base de apertura <small>(salió del efectivo de la oficina)</small></span><strong>${dinero(cj.saldo_inicial)}</strong></div>
+    <div><span>Cobros en efectivo</span><strong class="positive">+${dinero(por.EFECTIVO||0)}</strong></div>
     <div><span>Gastos pagados en efectivo</span><strong class="negative">−${dinero(gEf)}</strong></div>
     <div><span>Compras pagadas en efectivo</span><strong class="negative">−${dinero(cEf)}</strong></div>
     <div class="cash-balance-total"><span>Efectivo que debe haber</span><strong>${dinero(esp)}</strong></div>
    </div>
-   ${bloqueTransferencias(ingresos,'Solo informativo: las transferencias no entran en el efectivo del cajón.')}
   </section>
-  <section class="cash-income-section"><div class="cash-section-heading"><div><span class="cash-eyebrow">RECAUDO</span><h3>Ingresos por método de pago</h3></div><span class="cash-count">${dinero(totalIngresos)}</span></div>
-   <div class="cash-method-grid">${Object.entries(por).length?Object.entries(por).map(([m,v])=>'<button type="button" class="cash-method-card" data-m="'+esc(m)+'"><span>'+esc(bonito(m))+'</span><strong>'+dinero(v)+'</strong><small>Ver movimientos →</small></button>').join(''):'<div class="cash-empty compact">Todavía no hay ingresos registrados.</div>'}</div>
+  <section class="cash-balance-panel"><div class="cash-section-heading"><div><span class="cash-eyebrow">TRANSFERENCIAS</span><h3>Recibido hoy por transferencia</h3></div><span class="cash-count">${trans.length} pago${trans.length===1?'':'s'}</span></div>
+   ${bloqueTransferencias(ingresos,'Entran directo a la cuenta Nequi. Compáralas con tu cuenta al cerrar la caja.')}
   </section>
-  <section class="cash-movements-section"><div class="cash-section-heading"><div><span class="cash-eyebrow">DETALLE DEL TURNO</span><h3>Movimientos de caja</h3></div><span class="cash-count" id="cash-movement-count">${totalMovimientos} movimientos</span></div>
-   <div class="cash-movement-toolbar"><label for="cash-filter">Mostrar<select id="cash-filter"><option value="todos">Todos los movimientos</option><option value="ingreso">Ingresos</option><option value="gasto">Gastos</option><option value="compra">Pagos a proveedores</option></select></label><span>Ordenados del más reciente al más antiguo</span></div>
+  <details class="cash-movements-section cash-fold"><summary><span><span class="cash-eyebrow">DETALLE DEL TURNO</span><strong>Movimientos de caja</strong></span><span class="cash-count" id="cash-movement-count">${totalMovimientos} movimientos</span></summary>
+   <div class="cash-movement-toolbar"><label for="cash-filter">Mostrar<select id="cash-filter"><option value="todos">Todos los movimientos</option><option value="ingreso">Ingresos</option><option value="gasto">Gastos</option><option value="compra">Pagos a proveedores</option></select></label><span>Del más reciente al más antiguo</span></div>
    <div class="cash-movement-list" id="cash-movement-list">${htmlMovimientos(movimientos)}</div>
-  </section>
-  <footer class="cash-actions"><div><strong>¿Terminaste el turno?</strong><small>Cuenta el efectivo físico y compáralo con el valor esperado antes de cerrar.</small></div><div><button class="btn sec" id="gs">＋ Registrar gasto</button><button class="btn cash-close-button" id="ce">Realizar cierre de caja</button></div></footer>
+  </details>
+  <footer class="cash-actions"><div><strong>¿Terminaste el turno?</strong><small>Al cerrar, el efectivo contado entra a la cuenta Efectivo barbería.</small></div><div><button class="btn sec" id="gs">＋ Registrar gasto</button><button class="btn cash-close-button" id="ce">Realizar cierre de caja</button></div></footer>
  </section>`;
- await historialCaja();
+ $('#cash-hist').onclick=historialVista;
  $('#gs').onclick=()=>gasto(cj);
  const filtrar=()=>{const filtro=$('#cash-filter').value,lista=movimientos.filter(m=>filtro==='todos'||m.tipo===filtro);$('#cash-movement-list').innerHTML=htmlMovimientos(lista);$('#cash-movement-count').textContent=lista.length+' movimientos'};
  $('#cash-filter').onchange=filtrar;
- document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>detallePagos(b.dataset.m,ingresos.filter(p=>p.metodo_pago===b.dataset.m)));
  $('#ce').onclick=()=>{
   dlg.innerHTML=`<form id="df" class="cash-close-form"><header><span class="cash-eyebrow">CIERRE DE TURNO</span><h2>Arqueo y cierre de caja</h2><p>Cuenta únicamente el efectivo físico que tienes en el cajón.</p></header>
    <div class="cash-close-summary"><span>Efectivo esperado</span><strong>${dinero(esp)}</strong></div>
-   ${bloqueTransferencias(ingresos,'Solo informativo: no se cuentan en el arqueo del efectivo.')}
+   ${'<p class="cash-close-hint" style="margin-top:8px">Transferencias recibidas en el turno (compáralas con tu cuenta Nequi):</p>'+bloqueTransferencias(ingresos,'Solo informativo: ya están en la cuenta, no se cuentan en el arqueo del efectivo.')}
    <label for="ct">Efectivo contado físicamente</label><input id="ct" type="number" min="0" step="1" inputmode="decimal" placeholder="Escribe el valor contado" required>
    <div class="cash-close-difference" id="cash-difference"><span>Diferencia</span><strong>Ingresa el efectivo contado</strong></div>
    <label for="co">Observaciones del cierre <small>(opcional)</small></label><textarea id="co" rows="3" placeholder="Anota novedades, faltantes o sobrantes..."></textarea>
-   <div class="cash-close-hint">Si el efectivo contado no coincide con el esperado, la diferencia quedará registrada para consulta posterior.</div>
+   <div class="cash-close-hint">Al confirmar, <strong>lo contado entra a la cuenta Efectivo barbería</strong>. La base de apertura (${dinero(cj.saldo_inicial)}) ya había salido de esa cuenta.</div><div class="cash-close-hint">Si el efectivo contado no coincide con el esperado, la diferencia quedará registrada para consulta posterior.</div>
    <div class="acts"><button type="button" class="btn sec" id="cx">Volver</button><button class="btn" id="cash-confirm-close">Confirmar cierre</button></div></form>`;
   dlg.showModal();$('#cx').onclick=()=>dlg.close();
   const diferencia=()=>{const valor=$('#ct').value,box=$('#cash-difference');if(valor===''){box.innerHTML='<span>Diferencia</span><strong>Ingresa el efectivo contado</strong>';return}const n=Number(valor),d=n-esp;if(!Number.isFinite(n)||n<0){box.innerHTML='<span>Diferencia</span><strong>Valor no válido</strong>';return}box.innerHTML='<span>'+(d===0?'Caja cuadrada':d>0?'Sobrante':'Faltante')+'</span><strong class="'+(d===0?'balanced':d>0?'positive':'negative')+'">'+(d>0?'+':'')+dinero(d)+'</strong>'};
@@ -97,6 +91,11 @@ async function caja(){
    const{error}=await sb.from('cajas').update({estado_caja:'CERRADA',fecha_cierre:new Date().toISOString(),usuario_cierre:S.perfil.id,efectivo_esperado:esp,efectivo_contado:n,diferencia:n-esp,observaciones:$('#co').value.trim()||null}).eq('id',cj.id).eq('negocio_id',nid).eq('estado_caja','ABIERTA');
    if(error){cerrando=false;if(boton)boton.disabled=false;return toast(error.message,true)}dlg.close();toast('Caja cerrada correctamente');caja()};
  };
+}
+async function historialVista(){
+ $('#main').innerHTML='<section class="cash-shell"><header class="cash-header"><div><button class="ct-back" id="cash-back">← Volver a Caja</button><span class="cash-eyebrow">CONSULTAS E INFORMES</span><h2>Historial de caja</h2></div></header></section>';
+ $('#cash-back').onclick=caja;
+ await historialCaja();
 }
 async function historialCaja(){
  const shell=document.querySelector('#main .cash-shell');if(!shell)return;

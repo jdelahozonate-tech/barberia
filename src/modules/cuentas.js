@@ -5,9 +5,10 @@ export function crearModuloCuentas(deps) {
  const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const desde=f=>f?new Date(f+'T00:00:00-05:00').toISOString():null;
  const suma=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);
- function movimientos(c,pagos,gastos,compras,unica){
+ function movimientos(c,pagos,gastos,compras,unica,cajas){
   const d=c.fecha_saldo_inicial?new Date(desde(c.fecha_saldo_inicial)):null,despues=t=>!d||new Date(t)>=d;
   const ef=c.tipo==='EFECTIVO';
+  if(ef){const K=(cajas||[]).filter(k=>despues(k.fecha_apertura)),ingresos=suma(K.filter(k=>k.estado_caja==='CERRADA'),'efectivo_contado'),salidas=suma(K,'saldo_inicial');return{ingresos,salidas,saldo:Number(c.saldo_inicial||0)+ingresos-salidas}}
   const ing=pagos.filter(p=>despues(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&(ef?p.metodo_pago==='EFECTIVO':p.cuenta_id===c.id));
   const sal=ef||unica?[...gastos.filter(g=>despues(g.fecha_hora)&&(g.metodo_pago==='EFECTIVO')===ef).map(g=>Number(g.valor)),...compras.filter(p=>despues(p.fecha_pago)&&(p.metodo_pago==='EFECTIVO')===ef).map(p=>Number(p.valor_pago))]:[];
   const ingresos=suma(ing,'valor_pago'),salidas=sal.reduce((s,v)=>s+v,0);
@@ -18,27 +19,29 @@ export function crearModuloCuentas(deps) {
  async function cuentas(){
   const main=$('#main'),nid=S.perfil.negocio_id;
   main.innerHTML='<section class="ct"><p class="mute">Cargando cuentas…</p></section>';
-  const[rc,rp,rg,rk]=await Promise.all([
+  const[rc,rp,rg,rk,rj]=await Promise.all([
    sb.from('cuentas').select('*').eq('negocio_id',nid).order('nombre'),
    sb.from('pagos').select('valor_pago,metodo_pago,cuenta_id,fecha_hora,ventas(estado_venta)').eq('negocio_id',nid).eq('estado_pago','REGISTRADO'),
    sb.from('gastos').select('valor,metodo_pago,fecha_hora').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO'),
-   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago').eq('negocio_id',nid)]);
-  const fallo=[rc,rp,rg,rk].find(r=>r.error);if(fallo)return toast('No fue posible cargar las cuentas: '+traducir(fallo.error.message),true);
-  const lista=rc.data||[],pagos=rp.data||[],gastos=rg.data||[],compras=rk.data||[];
+   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago').eq('negocio_id',nid),
+   sb.from('cajas').select('id,fecha_apertura,fecha_cierre,saldo_inicial,efectivo_contado,estado_caja').eq('negocio_id',nid)]);
+  const fallo=[rc,rp,rg,rk,rj].find(r=>r.error);if(fallo)return toast('No fue posible cargar las cuentas: '+traducir(fallo.error.message),true);
+  const lista=rc.data||[],pagos=rp.data||[],gastos=rg.data||[],compras=rk.data||[],cajas=rj.data||[],abierta=cajas.find(k=>k.estado_caja==='ABIERTA');
+  let enCaja=null;if(abierta){const{data:ec}=await sb.rpc('efectivo_en_caja');enCaja=ec==null?null:Number(ec)}
   const orden=c=>({EFECTIVO:0,NEQUI:1}[c.tipo]??2);lista.sort((a,b)=>orden(a)-orden(b)||a.nombre.localeCompare(b.nombre));
   const noEf=lista.filter(x=>x.tipo!=='EFECTIVO'&&x.estado==='ACTIVO'),unicaDe=c=>noEf.length===1&&noEf[0].id===c.id;
-  const M=Object.fromEntries(lista.map(c=>[c.id,movimientos(c,pagos,gastos,compras,unicaDe(c))]));
+  const M=Object.fromEntries(lista.map(c=>[c.id,movimientos(c,pagos,gastos,compras,unicaDe(c),cajas)]));
   const activas=lista.filter(c=>c.estado==='ACTIVO'),total=activas.reduce((t,c)=>t+M[c.id].saldo,0);
   const kpi=(t,v,cl)=>`<div class="ct-kpi"><small>${t}</small><strong${cl?` class="${cl}"`:''}>${dinero(v)}</strong></div>`;
   const tarjeta=c=>{const m=M[c.id],sin=!c.fecha_saldo_inicial,salidas=c.tipo==='EFECTIVO'||unicaDe(c);
    return `<article class="ct-card${c.estado==='ACTIVO'?'':' off'}"><div class="ct-card-top"><span class="ct-ico t-${esc(c.tipo)}">${ICO[c.tipo]||'◎'}</span><div class="ct-id"><strong>${esc(c.nombre)}</strong><small>${esc(c.detalle||'Sin detalle')}</small></div><span class="ct-badge">${c.estado==='ACTIVO'?(TIPOS[c.tipo]||'Otra cuenta'):'Inactiva'}</span></div>
-   <div class="ct-balance"><small>Saldo actual</small><strong>${dinero(m.saldo)}</strong></div>
+   <div class="ct-balance"><small>Saldo actual</small><strong>${dinero(m.saldo)}</strong>${c.tipo==='EFECTIVO'&&abierta?`<small>Caja abierta: ${enCaja===null?'—':dinero(enCaja)} en el cajón. Entra a esta cuenta cuando se cierre la caja.</small>`:''}</div>
    <dl class="ct-stats"><div><dt>Saldo inicial</dt><dd>${dinero(c.saldo_inicial||0)}</dd><small>${sin?'Sin registrar':esc(c.fecha_saldo_inicial)}</small></div><div><dt>Entradas</dt><dd class="in">${dinero(m.ingresos)}</dd></div><div><dt>Salidas</dt><dd class="out">${salidas?dinero(m.salidas):'—'}</dd></div></dl>
    <div class="ct-actions"><button class="btn" data-mv="${c.id}">Movimientos</button><button class="btn sec" data-rt="${c.id}">Retirar dinero</button><details class="ct-menu"><summary aria-label="Más opciones">⋯</summary><div><button data-si="${c.id}">Saldo inicial</button><button data-ed="${c.id}">Editar cuenta</button></div></details></div></article>`};
-  main.innerHTML=`<section class="ct"><header class="ct-head"><div><span class="ct-eyebrow">CONTROL FINANCIERO</span><h2>Cuentas</h2><p>Saldo de cada cuenta de la barbería. El efectivo es el que se usa para abrir la caja.</p></div><button class="btn" id="cu-nueva">＋ Nueva cuenta</button></header>
+  main.innerHTML=`<section class="ct"><header class="ct-head"><div><span class="ct-eyebrow">CONTROL FINANCIERO</span><h2>Cuentas</h2><p>Saldo de cada cuenta de la barbería. De aquí sale la base para abrir la caja; lo cobrado en efectivo vuelve al cerrarla.</p></div><button class="btn" id="cu-nueva">＋ Nueva cuenta</button></header>
    <div class="ct-kpis">${kpi('Total disponible',total,'')}${activas.filter(c=>c.tipo==='EFECTIVO').map(c=>kpi('En efectivo',M[c.id].saldo)).join('')}${activas.filter(c=>c.tipo!=='EFECTIVO').length?kpi('En cuentas digitales',activas.filter(c=>c.tipo!=='EFECTIVO').reduce((t,c)=>t+M[c.id].saldo,0)):''}</div>
    <div class="ct-grid">${lista.length?lista.map(tarjeta).join(''):'<p class="empty">Aún no hay cuentas.</p>'}</div>
-   <p class="ct-note">Lo que se cobra o se paga por transferencia (incluidas liquidaciones y anticipos) se asocia a la cuenta Nequi. Lo que se cobra o se paga en efectivo va a Efectivo barbería.</p></section>`;
+   <p class="ct-note">Lo que se cobra o se paga por transferencia (incluidas liquidaciones y anticipos) se asocia a la cuenta Nequi. El efectivo de la caja entra a Efectivo barbería solo al cerrarla (se suma lo contado y se descuenta la base con la que se abrió).</p></section>`;
   $('#cu-nueva').onclick=()=>formCuenta(null);
   const por=id=>lista.find(c=>c.id===id);
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>detalle(por(b.dataset.mv),unicaDe(por(b.dataset.mv))));
@@ -49,16 +52,19 @@ export function crearModuloCuentas(deps) {
  async function detalle(c,unica,rango){
   const main=$('#main'),nid=S.perfil.negocio_id,ef=c.tipo==='EFECTIVO',hoyS=hoy(),r0=rango||{desde:hoyS.slice(0,8)+'01',hasta:hoyS};
   main.innerHTML='<section class="ct"><p class="mute">Cargando movimientos…</p></section>';
-  const[rp,rg,rk]=await Promise.all([
+  const[rp,rg,rk,rj]=await Promise.all([
    sb.from('pagos').select('valor_pago,metodo_pago,cuenta_id,fecha_hora,ventas(estado_venta,clientes(nombre),barberos(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO'),
    sb.from('gastos').select('valor,metodo_pago,fecha_hora,categoria_gasto,descripcion').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO'),
-   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago').eq('negocio_id',nid)]);
-  const fallo=[rp,rg,rk].find(r=>r.error);if(fallo)return toast('No fue posible cargar los movimientos: '+traducir(fallo.error.message),true);
+   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago').eq('negocio_id',nid),
+   sb.from('cajas').select('id,fecha_apertura,fecha_cierre,saldo_inicial,efectivo_contado,efectivo_esperado,diferencia,estado_caja').eq('negocio_id',nid)]);
+  const fallo=[rp,rg,rk,rj].find(r=>r.error);if(fallo)return toast('No fue posible cargar los movimientos: '+traducir(fallo.error.message),true);
   const d0=c.fecha_saldo_inicial?new Date(desde(c.fecha_saldo_inicial)):null,ok=t=>!d0||new Date(t)>=d0;
+  const dif=k=>Number(k.diferencia||0),cajaMov=k=>[{f:k.fecha_apertura,e:0,s:Number(k.saldo_inicial),t:'Base para abrir la caja',d:'Sale del efectivo de la oficina'},...(k.estado_caja==='CERRADA'?[{f:k.fecha_cierre,e:Number(k.efectivo_contado||0),s:0,t:'Cierre de caja',d:'Efectivo contado'+(dif(k)?' · '+(dif(k)>0?'sobrante ':'faltante ')+dinero(Math.abs(dif(k))):' · cuadrado')}]:[])];
   const L=[
-   ...(rp.data||[]).filter(p=>ok(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&(ef?p.metodo_pago==='EFECTIVO':p.cuenta_id===c.id)).map(p=>({f:p.fecha_hora,e:Number(p.valor_pago),s:0,t:'Cobro · '+(p.ventas?.clientes?.nombre||'Cliente de paso'),d:(p.ventas?.barberos?.nombre?'Barbero: '+p.ventas.barberos.nombre+' · ':'')+bonito(p.metodo_pago)})),
-   ...(ef||unica?(rg.data||[]).filter(g=>ok(g.fecha_hora)&&(g.metodo_pago==='EFECTIVO')===ef).map(g=>({f:g.fecha_hora,e:0,s:Number(g.valor),t:g.descripcion||bonito(g.categoria_gasto),d:bonito(g.categoria_gasto||'Gasto')+' · '+bonito(g.metodo_pago)})):[]),
-   ...(ef||unica?(rk.data||[]).filter(p=>ok(p.fecha_pago)&&(p.metodo_pago==='EFECTIVO')===ef).map(p=>({f:p.fecha_pago,e:0,s:Number(p.valor_pago),t:'Pago de compra de inventario',d:bonito(p.metodo_pago)})):[])
+   ...(ef?(rj.data||[]).filter(k=>ok(k.fecha_apertura)).flatMap(cajaMov):[]),
+   ...(ef?[]:(rp.data||[])).filter(p=>ok(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&(ef?p.metodo_pago==='EFECTIVO':p.cuenta_id===c.id)).map(p=>({f:p.fecha_hora,e:Number(p.valor_pago),s:0,t:'Cobro · '+(p.ventas?.clientes?.nombre||'Cliente de paso'),d:(p.ventas?.barberos?.nombre?'Barbero: '+p.ventas.barberos.nombre+' · ':'')+bonito(p.metodo_pago)})),
+   ...(!ef&&unica?(rg.data||[]).filter(g=>ok(g.fecha_hora)&&g.metodo_pago!=='EFECTIVO').map(g=>({f:g.fecha_hora,e:0,s:Number(g.valor),t:g.descripcion||bonito(g.categoria_gasto),d:bonito(g.categoria_gasto||'Gasto')+' · '+bonito(g.metodo_pago)})):[]),
+   ...(!ef&&unica?(rk.data||[]).filter(p=>ok(p.fecha_pago)&&p.metodo_pago!=='EFECTIVO').map(p=>({f:p.fecha_pago,e:0,s:Number(p.valor_pago),t:'Pago de compra de inventario',d:bonito(p.metodo_pago)})):[])
   ].sort((a,b)=>new Date(a.f)-new Date(b.f));
   let acum=Number(c.saldo_inicial||0);L.forEach(m=>{acum+=m.e-m.s;m.saldo=acum});
   const a=r0.desde?new Date(desde(r0.desde)):null,z=r0.hasta?new Date(new Date(desde(r0.hasta)).getTime()+864e5):null;

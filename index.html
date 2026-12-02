@@ -351,6 +351,12 @@ main:has(.inventory-shell){max-width:1480px;padding:26px 28px 110px}
 @media(max-width:760px){.cash-report-filters{grid-template-columns:1fr 1fr}.cash-report-presets{grid-column:1/-1}.cash-report-filters>button[type=submit]{grid-column:1/-1}.cash-report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.cash-report-filters{grid-template-columns:1fr}.cash-report-presets{grid-column:1}.cash-report-metrics article{padding:10px}.cash-report-metrics strong{font-size:1rem}}
 /* Caja: panel de control financiero */
+.cash-head-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cash-last{margin:0;color:var(--mute);font-size:.82rem;text-align:center}
+.cash-fold{padding:0!important}.cash-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 17px}
+.cash-fold>summary::-webkit-details-marker{display:none}.cash-fold>summary strong{display:block;font-size:1.05rem}
+.cash-fold[open]>summary{border-bottom:1px solid var(--line,#e3e9ee)}.cash-fold>.cash-movement-toolbar,.cash-fold>.cash-movement-list{margin:12px 17px}
+.cash-balance-lines small{color:var(--mute);font-weight:400}
 .cash-shell{display:grid;gap:19px;min-width:0}
 .cash-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:8px 0 2px}
 .cash-header h2{font-size:clamp(1.7rem,3vw,2.1rem);letter-spacing:-.045em}
