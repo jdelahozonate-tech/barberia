@@ -306,7 +306,7 @@ async function informe(){
  const topServicios=grp(D.filter(x=>x.tipo_item==='SERVICIO'),x=>x.descripcion,(g,x)=>{g.i+=Number(x.subtotal||0);g.k+=cl(x);g.c+=Number(x.cantidad||0)}).map(g=>({nombre:g.n,valor:g.i-g.k})).sort((a,b)=>b.valor-a.valor).slice(0,5);
  const estados=['PENDIENTE','CONFIRMADA','ATENDIDA','CANCELADA','NO_ASISTIO'].map(k=>({k,n:C.filter(x=>x.estado===k).length})),maxEstado=Math.max(1,...estados.map(x=>x.n));
  const citasGraf=estados.map(x=>'<div class="dash-state"><span>'+bonito(x.k)+'</span><div class="track"><i style="width:'+100*x.n/maxEstado+'%"></i></div><b>'+x.n+'</b></div>').join('');
- $('#inf').innerHTML=`<div class="dash-kpis">
+ $('#inf').innerHTML=`<button type="button" id="ir-ganancia" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:linear-gradient(135deg,#0f2a2a,#167d68);color:#fff;border-radius:16px;padding:16px 20px;margin-bottom:14px;box-shadow:0 8px 22px rgba(15,42,42,.2)"><span><small style="opacity:.8;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700">Ganancia generada para la empresa</small><br><strong style="font-size:28px">${dinero(util)}</strong><br><small style="opacity:.85">Margen ${margen.toFixed(1)}% · toca para ver el reporte completo</small></span><span style="font-size:30px;opacity:.7">›</span></button><div class="dash-kpis">
  <button type="button" class="dash-kpi primary" data-metric="ingresos" aria-pressed="true"><small>Ingresos por ventas</small><strong>${dinero(neto)}</strong><em>Ventas netas del periodo</em></button>
  <button type="button" class="dash-kpi" data-metric="utilidad" aria-pressed="false"><small>Utilidad estimada</small><strong>${dinero(util)}</strong><em>Margen: ${margen.toFixed(1)}%</em></button>
  <button type="button" class="dash-kpi" data-metric="recaudo" aria-pressed="false"><small>Recaudo registrado</small><strong>${dinero(cobrado)}</strong><em>${ratioCobro.toFixed(1)}% de ventas netas</em></button>
@@ -329,6 +329,7 @@ async function informe(){
  <div class="dash-section"><h3>Detalle de rentabilidad por producto</h3>${sec('',mg(D,x=>x.descripcion,'unidades',x=>x.tipo_item==='PRODUCTO').slice(0,8))}</div>
  <div class="dash-note">Criterio contable: la utilidad mostrada es estimada con ventas netas menos costo de productos vendidos, costo de obsequios (${dinero(obsequios)}), comisiones y gastos operativos registrados. Las compras de inventario y liquidaciones de comisiones no se descuentan otra vez para evitar duplicidad.</div>
  <div class="dash-section"><h3>Recaudo por cuenta</h3>${sec('',pc)}</div>`;
+ $('#ir-ganancia').onclick=()=>document.querySelector('nav button[data-v="ganancia"]')?.click();
  const metricas={
   ingresos:{titulo:'Comportamiento del negocio',descripcion:'Ventas por día y Gastos por día · últimos 14 días del periodo.',campo:'ventas',moneda:true},
   utilidad:{titulo:'Evolución de utilidad estimada',descripcion:'Ingresos diarios menos costos, comisiones y gastos operativos.',campo:'utilidad',moneda:true},

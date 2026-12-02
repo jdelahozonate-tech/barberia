@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v42/);
+  assert.match(sw, /barberia-v43/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v42/);
+  assert.match(sw, /barberia-v43/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -711,7 +711,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v42/);
+  assert.match(sw, /barberia-v43/);
 });
 
 
@@ -926,4 +926,13 @@ test('las cuentas permiten retirar dinero con validación de saldo', () => {
   const m = readFileSync(new URL('../supabase/migrations/20261129010000_retiro_dinero_cuenta.sql', import.meta.url), 'utf8');
   assert.ok(c.includes("rpc('retirar_dinero_cuenta'") && c.includes('Retirar dinero'));
   assert.ok(m.includes("'RETIRO'") && m.includes('efectivo_en_caja'));
+});
+
+test('reporte de ganancia, resumen interactivo y cliente de paso del barbero', () => {
+  const g = readFileSync('src/modules/ganancia.js', 'utf8'), r = readFileSync('src/modules/resumen.js', 'utf8'), v = readFileSync('src/modules/ventas.js', 'utf8'), i = readFileSync('src/modules/inicio.js', 'utf8'), h = readFileSync('index.html', 'utf8');
+  assert.ok(g.includes('Ganancia de la empresa') && g.includes('abrirDetalle'));
+  assert.ok(h.includes("['ganancia','Ganancia',1]") && h.includes('crearModuloGanancia'));
+  assert.ok(i.includes('ir-ganancia'));
+  assert.ok(r.includes('abrirDetalle') && r.includes('Por cobrar'));
+  assert.ok(v.includes('!f.cliente_id&&!cobroPendienteBarbero'));
 });
