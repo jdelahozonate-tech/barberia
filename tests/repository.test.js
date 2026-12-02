@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v44/);
+  assert.match(sw, /barberia-v45/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v44/);
+  assert.match(sw, /barberia-v45/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -711,7 +711,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v44/);
+  assert.match(sw, /barberia-v45/);
 });
 
 
@@ -947,4 +947,13 @@ test('flujo de caja: base en 0 editable, sale del efectivo de la oficina y el ef
   assert.match(c, /Base para abrir la caja/);
   assert.match(m, /efectivo_oficina/);
   assert.match(m, /BEFORE INSERT ON public\.cajas/);
+});
+
+test('panel gerencial nuevo: comparación, gráficas y lecturas automáticas', () => {
+  const p = readFileSync(resolve(root, 'src/modules/panel.js'), 'utf8'), h = readFileSync(resolve(root, 'index.html'), 'utf8');
+  assert.match(p, /Lo que dicen tus números/);
+  assert.match(p, /Horas pico/);
+  assert.match(p, /lineaSVG/);
+  assert.match(h, /crearModuloPanel/);
+  assert.match(h, /const inicio = \(\) => ADM\.includes/);
 });

@@ -748,6 +748,7 @@ import { crearModuloAjustes } from "./src/modules/ajustes.js";
 import { crearModuloNotificaciones } from "./src/modules/notificaciones.js";
 import { crearModuloReportes } from "./src/modules/reportes.js";
 import { crearModuloGanancia } from "./src/modules/ganancia.js";
+import { crearModuloPanel } from "./src/modules/panel.js";
 import { crearModuloCuentas } from "./src/modules/cuentas.js";
 import { crearModuloResumen } from "./src/modules/resumen.js";
 import { crearModuloAcceso } from "./src/modules/acceso.js";
@@ -801,7 +802,9 @@ const { caja, comisiones, misComisiones } = crearModuloFinanzas({ $, dlg, sb, S,
 const { agenda, porConfirmar } = crearModuloAgenda({ $, app, dlg, sb, S, esc, hora, bonito, fecha, traducir, toast, nuevaVenta, mio, ir });
 const { reportes } = crearModuloReportes({ $, sb, S, esc, dinero, toast });
 const { ganancia } = crearModuloGanancia({ $, dlg, sb, S, esc, dinero, bonito, toast, traducir });
-const { inicio } = crearModuloInicio({ $, sb, S, esc, dinero, hora, fecha, bonito, toast, ADM, mio, fila2, porConfirmar });
+const { inicio: inicioBase } = crearModuloInicio({ $, sb, S, esc, dinero, hora, fecha, bonito, toast, ADM, mio, fila2, porConfirmar });
+const { panel } = crearModuloPanel({ $, dlg, sb, S, esc, dinero, bonito, toast, traducir, porConfirmar });
+const inicio = () => ADM.includes(S.perfil.rol) ? panel() : inicioBase();
 /* ---------- Agenda ---------- */
 
 /* ---------- Horarios ---------- */
