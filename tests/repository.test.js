@@ -1115,7 +1115,7 @@ test('las anulaciones nuevas conservan el recaudo; el histórico mantiene el tra
 test('el indicador financiero de una anulación solo cambia desde la RPC protegida', () => {
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
   assert.match(sql, /proteger_flag_ingreso_anulacion/);
-  assert.match(sql, /current_setting\\('app.allow_financial_annulment',true\\)/);
-  assert.match(sql, /set_config\\('app.allow_financial_annulment','true',true\\)/);
-  assert.match(sql, /BEFORE UPDATE OF conservar_ingreso_anulacion ON public\\.ventas/);
+  assert.match(sql, /current_setting\('app.allow_financial_annulment',true\)/);
+  assert.match(sql, /set_config\('app.allow_financial_annulment','true',true\)/);
+  assert.match(sql, /BEFORE UPDATE OF conservar_ingreso_anulacion ON public\.ventas/);
 });
