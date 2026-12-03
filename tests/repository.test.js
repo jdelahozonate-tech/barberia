@@ -1003,6 +1003,7 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(fuentes, /registrar_abono_liquidacion_barbero_fuente/);
   assert.match(cuentas, /trasladar_dinero_cuenta/);
   assert.doesNotMatch(cuentas, /unicaDe/);
+  assert.match(cuentas, /pendiente de conciliación histórica/);
   assert.match(finanzas, /liquidar_barbero_con_fuentes/);
   assert.match(finanzas, /registrar_anticipo_barbero_fuente/);
   assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
