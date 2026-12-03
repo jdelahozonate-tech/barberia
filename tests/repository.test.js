@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v46/);
+  assert.match(sw, /barberia-v47/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v46/);
+  assert.match(sw, /barberia-v47/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -711,7 +711,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v46/);
+  assert.match(sw, /barberia-v47/);
 });
 
 
@@ -969,4 +969,13 @@ test('la app se adapta al dispositivo: clasificación, atributos y estilos por t
   assert.match(h, /aplicarDispositivo\(\)/);
   assert.match(h, /html\[data-disp="escritorio"\]/);
   assert.match(h, /html\[data-touch="si"\]/);
+});
+
+test('liquidación parcial: efectivo + transferencia', () => {
+  const fin = readFileSync('src/modules/finanzas.js', 'utf8');
+  const mig = readFileSync('supabase/migrations/20261203000000_liquidacion_parcial_efectivo_transferencia.sql', 'utf8');
+  assert.match(mig, /p_pago_transferencia/);
+  assert.match(mig, /Paga el resto por transferencia/);
+  assert.match(fin, /p_pago_transferencia:c\.porTransf/);
+  assert.match(fin, /liq-dividir/);
 });
