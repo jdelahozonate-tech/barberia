@@ -27,7 +27,7 @@ async function caja(){
  if(rg.error)return toast('No fue posible cargar los gastos de caja: '+rg.error.message,true);
  if(rc.error)return toast('No fue posible consultar los pagos de compras: '+rc.error.message,true);
  const pg=rp.data||[],gs=rg.data||[],pc=rc.data||[];
- const ingresos=pg.filter(p=>p.ventas?.estado_venta!=='ANULADA');
+ const ingresos=pg;
  const por={};ingresos.forEach(p=>por[p.metodo_pago]=(por[p.metodo_pago]||0)+Number(p.valor_pago));
  const suma=(arr,key)=>arr.reduce((s,x)=>s+Number(x[key]||0),0);
  const totalIngresos=suma(ingresos,'valor_pago'),totalGastos=suma(gs,'valor'),totalCompras=suma(pc,'valor_pago');
@@ -141,7 +141,6 @@ async function historialCaja(){
    const unicas=new Map();[...abiertasPorInicio,...cerradasPorCierre].forEach(c=>unicas.set(c.id,c));cajas=[...unicas.values()].sort((a,b)=>new Date(b.fecha_apertura)-new Date(a.fecha_apertura));
    pagos=p;gastos=g;compras=pc;
   }catch(error){results.innerHTML='<div class="cash-empty"><strong>No fue posible consultar el historial</strong><p>'+esc(error.message||'Error de consulta')+'</p></div>';return}
-  pagos=pagos.filter(p=>p.ventas?.estado_venta!=='ANULADA');
   const movimientos=[
    ...pagos.map(p=>({fecha:p.fecha_hora,tipo:'Ingreso',concepto:p.ventas?.clientes?.nombre||'Cliente de paso',metodo:p.metodo_pago,valor:Number(p.valor_pago),caja:'No asignada'})),
    ...gastos.map(g=>({fecha:g.fecha_hora,tipo:'Gasto',concepto:g.descripcion||bonito(g.categoria_gasto),metodo:g.metodo_pago,valor:-Number(g.valor),caja:g.caja_id||'No asignada'})),
