@@ -33,7 +33,7 @@ export function crearModuloGanancia(deps) {
   const fallo = [rv, rd, rg, ro].find(r => r.error);
   if (fallo) return toast('No fue posible calcular la ganancia: ' + traducir(fallo.error.message), true);
   const V = rv.data, D = rd.data, Gall = rg.data, O = ro.data;
-  const G = Gall.filter(x => !['COMISIONES', 'PRODUCTOS'].includes(x.categoria_gasto));
+  const G = Gall.filter(x => !['COMISIONES', 'PRODUCTOS', 'DEVOLUCION_VENTA'].includes(x.categoria_gasto));
   const bruto = suma(V, x => x.total_bruto) || suma(D, x => x.subtotal), desc = suma(V, x => x.descuento), neto = suma(V, x => x.total_venta);
   const costoProd = suma(D.filter(x => x.tipo_item === 'PRODUCTO'), x => Number(x.costo_unitario) * Number(x.cantidad));
   const obs = suma(O, x => Number(x.cantidad) * Number(x.costo_unitario)), com = suma(D, x => x.comision_generada), gast = suma(G, x => x.valor);

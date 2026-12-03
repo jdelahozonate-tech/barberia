@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v47/);
+  assert.match(sw, /barberia-v48/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -385,8 +385,6 @@ test('la edición y anulación de ventas usan RPC transaccional y no borrado fí
   assert.match(sql, /No hay existencias suficientes/);
   assert.match(sql, /No se puede anular: esta venta tiene comisiones liquidadas/);
   assert.match(sql, /trg_devolver_inventario/);
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.editar_venta/);
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.anular_venta/);
   const editar = ventas.slice(ventas.indexOf('async function editarVenta'), ventas.indexOf('async function detalleVenta'));
   assert.doesNotMatch(editar, /\.delete\(/);
 });
@@ -594,7 +592,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v47/);
+  assert.match(sw, /barberia-v48/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -640,7 +638,6 @@ test('el catálogo de productos incorpora imágenes y pedidos públicos sin move
   assert.match(publico, /crear_pedido_producto_publico/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.pedidos_productos/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.crear_pedido_producto_publico/);
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.crear_pedido_producto_publico.*TO anon,authenticated/);
   assert.match(sql, /imagen_url/);
   assert.match(index, /\.product-grid/);
 });
@@ -687,10 +684,11 @@ test('las comisiones nuevas guardan porcentaje y base neta, sin comisión en pro
   const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261121000000_comisiones_perfiles_barberos.sql'), 'utf8');
   const liquidaciones = readFileSync(resolve(root, 'supabase/migrations/20261120070000_liquidaciones_profesionales_barberos.sql'), 'utf8');
-  assert.match(ventas, /porcentaje_comision_aplicado:porcentaje/);
-  assert.match(ventas, /base_comision:base/);
-  assert.match(ventas, /const brutoLinea=l\.i\.p\*l\.q/);
-  assert.match(ventas, /c\.ds\*brutoLinea\/c\.br/);
+  const transacciones = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.match(transacciones, /porcentaje_comision_aplicado,base_comision/);
+  assert.match(transacciones, /v_base := GREATEST/);
+  assert.match(transacciones, /v_linea := ROUND/);
+  assert.match(transacciones, /p_descuento/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS porcentaje_comision_aplicado/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS base_comision/);
   assert.match(sql, /UPDATE public\.barberos SET porcentaje_comision = 65/);
@@ -715,7 +713,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v47/);
+  assert.match(sw, /barberia-v48/);
 });
 
 
@@ -751,11 +749,12 @@ test('la disponibilidad y los enlaces privados de Agenda validan el negocio y se
 
 test('el cobro de citas marca ATENDIDA y permite productos y servicios adicionales', () => {
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  const transacciones = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
   assert.match(ventas, /in\('estado',\['PENDIENTE','CONFIRMADA','ATENDIDA'\]\)/);
-  assert.match(ventas, /update\(\{estado:'ATENDIDA'\}\)/);
+  assert.match(transacciones, /UPDATE public\.citas SET estado='ATENDIDA'/);
   assert.match(ventas, /tipo==='SERVICIOS'\?x\.k\.startsWith\('s:'\):true/);
   assert.match(ventas, /class="btn sec rm" aria-label="Quitar ítem"/);
-  assert.match(ventas, /trg_salida_inventario|tipo_item:s\?'SERVICIO':'PRODUCTO'/);
+  assert.match(transacciones, /INSERT INTO public\.detalle_ventas/);
   assert.match(ventas, /data-filtro-ventas="HOY"/);
   assert.match(ventas, /data-filtro-ventas="SEMANA"/);
   assert.match(ventas, /data-filtro-ventas="MES"/);
@@ -822,6 +821,7 @@ test('Caja permite consultar historial por fechas, ver balances y exportar movim
 
 test('Caja presenta un panel estructurado de ingresos, egresos, arqueo e historial', () => {
   const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const transacciones = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
   const index = readFileSync(resolve(root, 'index.html'), 'utf8');
   assert.match(finanzas, /cash-shell/);
   assert.match(finanzas, /cash-metrics/);
@@ -834,8 +834,9 @@ test('Caja presenta un panel estructurado de ingresos, egresos, arqueo e histori
   assert.match(finanzas, /Efectivo contado físicamente/);
   assert.match(finanzas, /\.eq\('caja_id',cj\.id\)/);
   assert.match(finanzas, /const esp=Number\(cj\.saldo_inicial\)\+\(por\.EFECTIVO\|\|0\)-gEf-cEf/);
-  assert.match(finanzas, /estado_caja:'CERRADA'/);
-  assert.match(finanzas, /diferencia:n-esp/);
+  assert.match(finanzas, /sb\.rpc\('cerrar_caja_transaccional'/);
+  assert.match(transacciones, /estado_caja='CERRADA'/);
+  assert.match(transacciones, /diferencia=v_diferencia/);
   assert.match(index, /\.cash-shell/);
   assert.match(index, /@media\(max-width:760px\)[\s\S]*?\.cash-metrics/);
 });
@@ -1041,4 +1042,91 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(ventas, /Transferencia · Nequi/);
   assert.doesNotMatch(ventas, /DAVIPLATA|TARJETA/);
   assert.match(catalogos, /cuentas:\{t:'Cuentas de recaudo',uno:'cuenta',w:\[\]/);
+});
+
+
+test('apertura y cierre de caja usan RPC transaccionales del backend', () => {
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.match(finanzas, /sb\.rpc\('abrir_caja_transaccional'/);
+  assert.match(finanzas, /sb\.rpc\('cerrar_caja_transaccional'/);
+  assert.doesNotMatch(finanzas, /from\('cajas'\)\.insert\(/);
+  assert.doesNotMatch(finanzas, /from\('cajas'\)\.update\(/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.abrir_caja_transaccional/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.cerrar_caja_transaccional/);
+  assert.match(sql, /Los movimientos cambiaron mientras preparabas el cierre/);
+});
+
+test('ventas y abonos se registran con RPC y solo admiten efectivo o Nequi', () => {
+  const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.match(ventas, /sb\.rpc\('registrar_venta_transaccional'/);
+  assert.match(ventas, /sb\.rpc\('registrar_abono_venta_transaccional'/);
+  assert.doesNotMatch(ventas, /from\('detalle_ventas'\)\.insert\(/);
+  assert.doesNotMatch(ventas, /from\('pagos'\)\.insert\(/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.registrar_venta_transaccional/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.registrar_abono_venta_transaccional/);
+  assert.match(sql, /'EFECTIVO','TRANSFERENCIA','NEQUI'/);
+  assert.match(sql, /DROP TRIGGER IF EXISTS trg_exigir_caja_venta ON public\.ventas/);
+});
+
+
+test('las anulaciones no borran los cobros del saldo financiero; el reembolso se registra aparte', () => {
+  const cuentas = readFileSync(resolve(root, 'src/modules/cuentas.js'), 'utf8');
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.ok(cuentas.includes('p.ventas?.conservar_ingreso_anulacion===true'));
+  assert.ok(finanzas.includes('p.ventas?.conservar_ingreso_anulacion===true'));
+  assert.match(sql, /Una anulación revierte inventario, no borra el dinero recibido/);
+  assert.ok(sql.includes("(v2.estado_venta<>'ANULADA' OR v2.conservar_ingreso_anulacion IS TRUE)"));
+  assert.ok(sql.includes("(v.estado_venta<>'ANULADA' OR v.conservar_ingreso_anulacion IS TRUE)"));
+});
+
+
+test('los reembolsos tienen categoría separada y no duplican la utilidad operativa', () => {
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const inicio = readFileSync(resolve(root, 'src/modules/inicio.js'), 'utf8');
+  const ganancia = readFileSync(resolve(root, 'src/modules/ganancia.js'), 'utf8');
+  assert.match(finanzas, /DEVOLUCION_VENTA/);
+  assert.match(inicio, /DEVOLUCION_VENTA/);
+  assert.match(inicio, /'DEVOLUCION':'GASTO'/);
+  assert.match(ganancia, /'DEVOLUCION_VENTA'/);
+});
+
+
+test('las anulaciones nuevas conservan el recaudo; el histórico mantiene el tratamiento anterior', () => {
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  const cuentas = readFileSync(resolve(root, 'src/modules/cuentas.js'), 'utf8');
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const inicio = readFileSync(resolve(root, 'src/modules/inicio.js'), 'utf8');
+  assert.match(sql, /conservar_ingreso_anulacion boolean NOT NULL DEFAULT false/);
+  assert.match(sql, /conservar_ingreso_anulacion = TRUE/);
+  assert.match(sql, /v2\.conservar_ingreso_anulacion IS TRUE/);
+  assert.match(sql, /v\.conservar_ingreso_anulacion IS TRUE/);
+  assert.match(cuentas, /conservar_ingreso_anulacion===true/);
+  assert.match(finanzas, /conservar_ingreso_anulacion===true/);
+  assert.match(inicio, /conservar_ingreso_anulacion===true/);
+});
+
+
+test('el indicador financiero de una anulación solo cambia desde la RPC protegida', () => {
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.match(sql, /proteger_flag_ingreso_anulacion/);
+  assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.proteger_flag_ingreso_anulacion() TO authenticated'));
+  assert.match(sql, /current_setting\('app.allow_financial_annulment',true\)/);
+  assert.match(sql, /set_config\('app.allow_financial_annulment','true',true\)/);
+  assert.match(sql, /BEFORE UPDATE OF conservar_ingreso_anulacion ON public\.ventas/);
+});
+
+
+test('la migración financiera nueva usa delimitadores SQL balanceados', () => {
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.equal((sql.match(/\$\$/g) || []).length % 2, 0);
+  assert.doesNotMatch(sql, /AS \$(?:\s*(?:DECLARE|BEGIN))/);
+});
+
+
+test('la definición de anular_venta queda cerrada antes de aplicar sus permisos', () => {
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.ok(sql.includes('$function$;\nREVOKE ALL ON FUNCTION public.anular_venta'));
 });

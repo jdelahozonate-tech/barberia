@@ -15,11 +15,11 @@ async function caja(){
    </section>
    ${u?`<p class="cash-last">Último cierre: ${new Date(u.fecha_cierre).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})} · contado ${dinero(u.efectivo_contado??0)}${Number(u.diferencia||0)?' · diferencia '+dinero(u.diferencia):' · cuadrado'}</p>`:''}</section>`;
   $('#cash-hist').onclick=historialVista;$('#gs-closed').onclick=()=>gasto();
-  $('#cash-open-form').onsubmit=async e=>{e.preventDefault();const b=$('#ab');if(b.disabled)return;const inicial=Number($('#si').value);if(!Number.isFinite(inicial)||inicial<0)return toast('La base debe ser un valor válido y no negativo.',true);if(oficina!==null&&inicial>oficina)return toast('La base ('+dinero(inicial)+') supera el efectivo disponible en la oficina ('+dinero(oficina)+'). Ajusta el saldo en Cuentas o baja la base.',true);b.disabled=true;const{error}=await sb.from('cajas').insert({negocio_id:nid,usuario_apertura:S.perfil.id,saldo_inicial:inicial});if(error){b.disabled=false;return toast(error.message,true)}toast('Caja abierta. La base salió del efectivo de la oficina.');caja()};
+  $('#cash-open-form').onsubmit=async e=>{e.preventDefault();const b=$('#ab');if(b.disabled)return;const inicial=Number($('#si').value);if(!Number.isFinite(inicial)||inicial<0)return toast('La base debe ser un valor válido y no negativo.',true);if(oficina!==null&&inicial>oficina)return toast('La base ('+dinero(inicial)+') supera el efectivo disponible en la oficina ('+dinero(oficina)+'). Ajusta el saldo en Cuentas o baja la base.',true);b.disabled=true;const{error}=await sb.rpc('abrir_caja_transaccional',{p_saldo_inicial:inicial});if(error){b.disabled=false;return toast(error.message,true)}toast('Caja abierta. La base salió del efectivo de la oficina.');caja()};
   return;
  }
  const[rp,rg,rc]=await Promise.all([
-  sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,cuentas(nombre,detalle),ventas(estado_venta,clientes(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO').gte('fecha_hora',cj.fecha_apertura).order('fecha_hora',{ascending:false}),
+  sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,cuentas(nombre,detalle),ventas(estado_venta,conservar_ingreso_anulacion,clientes(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO').gte('fecha_hora',cj.fecha_apertura).order('fecha_hora',{ascending:false}),
   sb.from('gastos').select('*').eq('negocio_id',nid).eq('caja_id',cj.id).eq('estado_gasto','REGISTRADO').order('fecha_hora',{ascending:false}),
   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago,compra_id').eq('negocio_id',nid).eq('caja_id',cj.id).order('fecha_pago',{ascending:false})
  ]);
@@ -27,7 +27,7 @@ async function caja(){
  if(rg.error)return toast('No fue posible cargar los gastos de caja: '+rg.error.message,true);
  if(rc.error)return toast('No fue posible consultar los pagos de compras: '+rc.error.message,true);
  const pg=rp.data||[],gs=rg.data||[],pc=rc.data||[];
- const ingresos=pg.filter(p=>p.ventas?.estado_venta!=='ANULADA');
+ const ingresos=pg.filter(p=>p.ventas?.estado_venta!=='ANULADA'||p.ventas?.conservar_ingreso_anulacion===true);
  const por={};ingresos.forEach(p=>por[p.metodo_pago]=(por[p.metodo_pago]||0)+Number(p.valor_pago));
  const suma=(arr,key)=>arr.reduce((s,x)=>s+Number(x[key]||0),0);
  const totalIngresos=suma(ingresos,'valor_pago'),totalGastos=suma(gs,'valor'),totalCompras=suma(pc,'valor_pago');
@@ -96,7 +96,7 @@ async function caja(){
   const diferencia=()=>{const valor=$('#ct').value,box=$('#cash-difference');if(valor===''){box.innerHTML='<span>Diferencia</span><strong>Ingresa el efectivo contado</strong>';return}const n=Number(valor),d=n-esp;if(!Number.isFinite(n)||n<0){box.innerHTML='<span>Diferencia</span><strong>Valor no válido</strong>';return}box.innerHTML='<span>'+(d===0?'Caja cuadrada':d>0?'Sobrante':'Faltante')+'</span><strong class="'+(d===0?'balanced':d>0?'positive':'negative')+'">'+(d>0?'+':'')+dinero(d)+'</strong>'};
   $('#ct').oninput=diferencia;
   let cerrando=false;$('#df').onsubmit=async e=>{e.preventDefault();if(cerrando)return;cerrando=true;const boton=$('#cash-confirm-close');if(boton)boton.disabled=true;const n=Number($('#ct').value);if($('#ct').value===''||!Number.isFinite(n)||n<0){cerrando=false;if(boton)boton.disabled=false;return toast('El efectivo contado debe ser un valor válido y no negativo.',true)}
-   const{error}=await sb.from('cajas').update({estado_caja:'CERRADA',fecha_cierre:new Date().toISOString(),usuario_cierre:S.perfil.id,efectivo_esperado:esp,efectivo_contado:n,diferencia:n-esp,observaciones:$('#co').value.trim()||null}).eq('id',cj.id).eq('negocio_id',nid).eq('estado_caja','ABIERTA');
+   const{error}=await sb.rpc('cerrar_caja_transaccional',{p_caja_id:cj.id,p_efectivo_contado:n,p_efectivo_esperado:esp,p_observaciones:$('#co').value.trim()||null});
    if(error){cerrando=false;if(boton)boton.disabled=false;return toast(error.message,true)}dlg.close();toast('Caja cerrada correctamente');caja()};
  };
 }
@@ -134,14 +134,13 @@ async function historialCaja(){
    const [abiertasPorInicio,cerradasPorCierre,p,g,pc]=await Promise.all([
     traerTodo(()=>sb.from('cajas').select('*').eq('negocio_id',nid).gte('fecha_apertura',inicioUTC).lt('fecha_apertura',finUTC).order('fecha_apertura',{ascending:false})),
     traerTodo(()=>sb.from('cajas').select('*').eq('negocio_id',nid).eq('estado_caja','CERRADA').gte('fecha_cierre',inicioUTC).lt('fecha_cierre',finUTC).order('fecha_cierre',{ascending:false})),
-    traerTodo(()=>sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,estado_pago,ventas(estado_venta,clientes(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO').gte('fecha_hora',inicioUTC).lt('fecha_hora',finUTC).order('fecha_hora',{ascending:false})),
+    traerTodo(()=>sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,estado_pago,ventas(estado_venta,conservar_ingreso_anulacion,clientes(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO').gte('fecha_hora',inicioUTC).lt('fecha_hora',finUTC).order('fecha_hora',{ascending:false})),
     traerTodo(()=>sb.from('gastos').select('valor,metodo_pago,fecha_hora,descripcion,categoria_gasto,proveedor,estado_gasto,caja_id').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO').gte('fecha_hora',inicioUTC).lt('fecha_hora',finUTC).order('fecha_hora',{ascending:false})),
     traerTodo(()=>sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago,compra_id,caja_id').eq('negocio_id',nid).gte('fecha_pago',inicioUTC).lt('fecha_pago',finUTC).order('fecha_pago',{ascending:false}))
    ]);
    const unicas=new Map();[...abiertasPorInicio,...cerradasPorCierre].forEach(c=>unicas.set(c.id,c));cajas=[...unicas.values()].sort((a,b)=>new Date(b.fecha_apertura)-new Date(a.fecha_apertura));
    pagos=p;gastos=g;compras=pc;
   }catch(error){results.innerHTML='<div class="cash-empty"><strong>No fue posible consultar el historial</strong><p>'+esc(error.message||'Error de consulta')+'</p></div>';return}
-  pagos=pagos.filter(p=>p.ventas?.estado_venta!=='ANULADA');
   const movimientos=[
    ...pagos.map(p=>({fecha:p.fecha_hora,tipo:'Ingreso',concepto:p.ventas?.clientes?.nombre||'Cliente de paso',metodo:p.metodo_pago,valor:Number(p.valor_pago),caja:'No asignada'})),
    ...gastos.map(g=>({fecha:g.fecha_hora,tipo:'Gasto',concepto:g.descripcion||bonito(g.categoria_gasto),metodo:g.metodo_pago,valor:-Number(g.valor),caja:g.caja_id||'No asignada'})),
@@ -178,7 +177,7 @@ async function gasto(){
  const cuentas=rCuentas.data||[],oficina=cuentas.find(x=>x.tipo==='EFECTIVO'),nequi=cuentas.find(x=>x.tipo==='NEQUI'),caja=rCaja.data;
  if(!oficina&&!nequi)return toast('No hay cuentas activas para registrar el gasto.',true);
  const fuentes=(caja?'<option value="CAJA">Caja del turno</option>':'')+(oficina?'<option value="OFICINA">Efectivo oficina</option>':'')+(nequi?'<option value="NEQUI">Nequi</option>':'');
- dlg.innerHTML='<form id="df"><h2>Registrar gasto</h2><label for="g1">Categoría</label><select id="g1" name="categoria_gasto">'+['OPERATIVO','PRODUCTOS','COMISIONES','SERVICIOS_PUBLICOS','ARRIENDO','NOMINA','OTRO'].map(o=>'<option value="'+o+'">'+bonito(o)+'</option>').join('')+'</select>'+
+ dlg.innerHTML='<form id="df"><h2>Registrar gasto</h2><label for="g1">Categoría</label><select id="g1" name="categoria_gasto">'+['OPERATIVO','PRODUCTOS','COMISIONES','SERVICIOS_PUBLICOS','ARRIENDO','NOMINA','DEVOLUCION_VENTA','OTRO'].map(o=>'<option value="'+o+'">'+bonito(o)+'</option>').join('')+'</select>'+
   '<label for="g2">Descripción</label><input id="g2" name="descripcion" required><label for="g3">Valor</label><input id="g3" name="valor" type="number" min="1" inputmode="decimal" required>'+
   '<label for="g6">¿De dónde sale el dinero?</label><select id="g6" required>'+fuentes+'</select><label for="g5">Proveedor</label><input id="g5" name="proveedor">'+
   '<div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Guardar gasto</button></div></form>';
