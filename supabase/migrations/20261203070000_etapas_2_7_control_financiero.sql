@@ -1,5 +1,6 @@
 
 -- Etapas 2 a 7: operaciones de caja y venta consistentes con el libro financiero.
+ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS conservar_ingreso_anulacion boolean NOT NULL DEFAULT false;
 -- asignar_caja_venta ya valida sesión, negocio y caja abierta.
 -- Este trigger duplicado llamaba a una función de pagos sobre la tabla ventas.
 DROP TRIGGER IF EXISTS trg_exigir_caja_venta ON public.ventas;
@@ -661,3 +662,91 @@ BEGIN
 END;
 $function$
 ;
+
+
+-- Las anulaciones nuevas conservan la entrada de dinero; el reembolso, si existe,
+-- se registra como egreso independiente desde su fuente real. Las anulaciones históricas
+-- mantienen el comportamiento anterior porque la columna nueva inicia en FALSE.
+CREATE OR REPLACE FUNCTION public.anular_venta(p_venta_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_negocio uuid := public.mi_negocio();
+  v_rol text := public.mi_rol();
+  v_estado text;
+  v_caja_venta uuid;
+  v_fecha_venta timestamptz;
+  v_caja_actual uuid;
+  v_inicio_caja timestamptz;
+  v_fin_caja timestamptz;
+BEGIN
+  IF auth.uid() IS NULL OR v_negocio IS NULL THEN
+    RAISE EXCEPTION 'Sesión o negocio no válido.';
+  END IF;
+  IF COALESCE(v_rol, '') NOT IN ('ADMINISTRADOR', 'SUPERVISOR') THEN
+    RAISE EXCEPTION 'No tienes permisos para anular ventas.';
+  END IF;
+
+  -- Bloquea primero la caja abierta para serializar anulaciones con el cierre del turno.
+  SELECT c.id, c.fecha_apertura, c.fecha_cierre
+    INTO v_caja_actual, v_inicio_caja, v_fin_caja
+  FROM public.cajas c
+  WHERE c.negocio_id = v_negocio
+    AND c.estado_caja = 'ABIERTA'
+  ORDER BY c.fecha_apertura DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'No puedes anular ventas sin una caja abierta.';
+  END IF;
+
+  SELECT v.estado_venta, v.caja_id, v.fecha_hora
+    INTO v_estado, v_caja_venta, v_fecha_venta
+  FROM public.ventas v
+  WHERE v.id = p_venta_id
+    AND v.negocio_id = v_negocio
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'No se encontró la venta en este negocio.';
+  END IF;
+  IF v_estado = 'ANULADA' THEN
+    RAISE EXCEPTION 'La venta ya está anulada.';
+  END IF;
+
+  IF v_caja_venta IS NULL THEN
+    RAISE EXCEPTION 'No se puede anular: esta venta histórica no tiene una caja asociada verificable.';
+  END IF;
+
+  IF v_caja_venta <> v_caja_actual
+     OR v_fecha_venta < v_inicio_caja
+     OR (v_fin_caja IS NOT NULL AND v_fecha_venta > v_fin_caja) THEN
+    RAISE EXCEPTION 'No se puede anular: la venta pertenece a una caja cerrada o a otro turno.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.detalle_ventas d
+    JOIN public.comisiones c
+      ON c.detalle_id = d.id
+     AND c.negocio_id = v_negocio
+    WHERE d.venta_id = p_venta_id
+      AND d.negocio_id = v_negocio
+  ) THEN
+    RAISE EXCEPTION 'No se puede anular: esta venta tiene comisiones liquidadas vinculadas a sus detalles.';
+  END IF;
+
+  UPDATE public.ventas
+  SET estado_venta = 'ANULADA', conservar_ingreso_anulacion = TRUE
+  WHERE id = p_venta_id
+    AND negocio_id = v_negocio;
+  -- El trigger trg_devolver_inventario conserva la devolución de existencias.
+END;
+$function$
+
+REVOKE ALL ON FUNCTION public.anular_venta(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.anular_venta(uuid) TO authenticated;
