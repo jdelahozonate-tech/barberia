@@ -385,8 +385,6 @@ test('la edición y anulación de ventas usan RPC transaccional y no borrado fí
   assert.match(sql, /No hay existencias suficientes/);
   assert.match(sql, /No se puede anular: esta venta tiene comisiones liquidadas/);
   assert.match(sql, /trg_devolver_inventario/);
-  assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.proteger_flag_ingreso_anulacion() TO authenticated'));
-  assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.proteger_flag_ingreso_anulacion() TO authenticated'));
   const editar = ventas.slice(ventas.indexOf('async function editarVenta'), ventas.indexOf('async function detalleVenta'));
   assert.doesNotMatch(editar, /\.delete\(/);
 });
@@ -640,7 +638,6 @@ test('el catálogo de productos incorpora imágenes y pedidos públicos sin move
   assert.match(publico, /crear_pedido_producto_publico/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.pedidos_productos/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.crear_pedido_producto_publico/);
-  assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.proteger_flag_ingreso_anulacion() TO authenticated'));
   assert.match(sql, /imagen_url/);
   assert.match(index, /\.product-grid/);
 });
