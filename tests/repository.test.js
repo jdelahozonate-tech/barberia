@@ -690,7 +690,7 @@ test('las comisiones nuevas guardan porcentaje y base neta, sin comisión en pro
   const transacciones = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
   assert.match(transacciones, /porcentaje_comision_aplicado,base_comision/);
   assert.match(transacciones, /v_base := GREATEST/);
-  assert.match(ventas, /const brutoLinea=l\.i\.p\*l\.q/);
+  assert.match(transacciones, /v_linea := ROUND/);
   assert.match(ventas, /c\.ds\*brutoLinea\/c\.br/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS porcentaje_comision_aplicado/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS base_comision/);
