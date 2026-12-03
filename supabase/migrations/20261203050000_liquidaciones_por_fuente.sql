@@ -25,6 +25,7 @@ DECLARE
   v_metodo text;
   v_valor numeric;
   v_fuente text;
+  v_item record;
 BEGIN
   IF auth.uid() IS NULL OR v_negocio IS NULL OR public.mi_rol() NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
     RAISE EXCEPTION 'No tienes permisos para liquidar barberos.';
@@ -69,9 +70,11 @@ BEGIN
     IF p_pago_nequi>v_saldo THEN RAISE EXCEPTION 'Saldo insuficiente en Nequi. Disponible: %.',v_saldo; END IF;
   END IF;
 
-  FOR v_fuente,v_valor IN
+  FOR v_item IN
     SELECT * FROM (VALUES ('CAJA',COALESCE(p_pago_caja,0)),('OFICINA',COALESCE(p_pago_oficina,0)),('NEQUI',COALESCE(p_pago_nequi,0))) AS s(fuente,valor)
   LOOP
+    v_fuente := v_item.fuente;
+    v_valor := v_item.valor;
     IF v_valor<=0 THEN CONTINUE; END IF;
     v_metodo := CASE WHEN v_fuente IN ('CAJA','OFICINA') THEN 'EFECTIVO' ELSE 'TRANSFERENCIA' END;
     INSERT INTO public.gastos(negocio_id,categoria_gasto,descripcion,valor,metodo_pago,usuario_registro,caja_id,cuenta_id)
