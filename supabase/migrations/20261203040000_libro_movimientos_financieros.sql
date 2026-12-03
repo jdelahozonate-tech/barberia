@@ -70,8 +70,8 @@ DECLARE
   v_saldo_verificado numeric(14,2);
   v_conciliada boolean := false;
 BEGIN
-  IF auth.uid() IS NULL OR v_negocio IS NULL THEN
-    RAISE EXCEPTION 'Sesión o negocio no válido.';
+  IF auth.uid() IS NULL OR v_negocio IS NULL OR COALESCE(public.mi_rol(),'') NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
+    RAISE EXCEPTION 'No tienes permisos para consultar saldos financieros.';
   END IF;
   SELECT * INTO v_cuenta FROM public.cuentas
    WHERE id=p_cuenta_id AND negocio_id=v_negocio AND estado='ACTIVO';
