@@ -754,7 +754,7 @@ test('el cobro de citas marca ATENDIDA y permite productos y servicios adicional
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
   const transacciones = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
   assert.match(ventas, /in\('estado',\['PENDIENTE','CONFIRMADA','ATENDIDA'\]\)/);
-  assert.match(transacciones, /UPDATE public\\.citas SET estado='ATENDIDA'/);
+  assert.match(transacciones, /UPDATE public\.citas SET estado='ATENDIDA'/);
   assert.match(ventas, /tipo==='SERVICIOS'\?x\.k\.startsWith\('s:'\):true/);
   assert.match(ventas, /class="btn sec rm" aria-label="Quitar ítem"/);
   assert.match(ventas, /trg_salida_inventario|tipo_item:s\?'SERVICIO':'PRODUCTO'/);
@@ -837,7 +837,7 @@ test('Caja presenta un panel estructurado de ingresos, egresos, arqueo e histori
   assert.match(finanzas, /Efectivo contado físicamente/);
   assert.match(finanzas, /\.eq\('caja_id',cj\.id\)/);
   assert.match(finanzas, /const esp=Number\(cj\.saldo_inicial\)\+\(por\.EFECTIVO\|\|0\)-gEf-cEf/);
-  assert.match(finanzas, /sb\\.rpc\\('cerrar_caja_transaccional'/);
+  assert.match(finanzas, /sb\.rpc\\('cerrar_caja_transaccional'/);
   assert.match(transacciones, /estado_caja='CERRADA'/);
   assert.match(transacciones, /diferencia=v_diferencia/);
   assert.match(index, /\.cash-shell/);
@@ -1081,8 +1081,8 @@ test('las anulaciones no borran los cobros del saldo financiero; el reembolso se
   assert.doesNotMatch(cuentas, /estado_venta!=='ANULADA'/);
   assert.doesNotMatch(finanzas, /estado_venta!=='ANULADA'/);
   assert.match(sql, /Una anulación revierte inventario, no borra el dinero recibido/);
-  assert.doesNotMatch(sql, /v2\\.estado_venta<>'ANULADA'/);
-  assert.doesNotMatch(sql, /v\\.estado_venta<>'ANULADA' AND p\\.cuenta_id/);
+  assert.doesNotMatch(sql, /v2\.estado_venta<>'ANULADA'/);
+  assert.doesNotMatch(sql, /v\.estado_venta<>'ANULADA' AND p\\.cuenta_id/);
 });
 
 
