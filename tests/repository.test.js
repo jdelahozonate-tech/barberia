@@ -1082,7 +1082,7 @@ test('las anulaciones no borran los cobros del saldo financiero; el reembolso se
   assert.doesNotMatch(finanzas, /estado_venta!=='ANULADA'/);
   assert.match(sql, /Una anulación revierte inventario, no borra el dinero recibido/);
   assert.doesNotMatch(sql, /v2\.estado_venta<>'ANULADA'/);
-  assert.doesNotMatch(sql, /v\.estado_venta<>'ANULADA' AND p\\.cuenta_id/);
+  assert.doesNotMatch(sql, /v\.estado_venta<>'ANULADA' AND p\.cuenta_id/);
 });
 
 
