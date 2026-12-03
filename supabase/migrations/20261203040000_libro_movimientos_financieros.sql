@@ -340,6 +340,15 @@ REVOKE ALL ON FUNCTION public.trasladar_dinero_cuenta(uuid,uuid,numeric,text) FR
 GRANT EXECUTE ON FUNCTION public.trasladar_dinero_cuenta(uuid,uuid,numeric,text) TO authenticated;
 
 
+-- El negocio opera únicamente con efectivo de oficina y Nequi.
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='cuentas_tipo_operativo_check' AND conrelid='public.cuentas'::regclass) THEN
+    ALTER TABLE public.cuentas ADD CONSTRAINT cuentas_tipo_operativo_check CHECK (tipo IN ('EFECTIVO','NEQUI'));
+  END IF;
+END;
+$;
+
 -- Una sola cuenta activa por tipo para evitar saldos ambiguos.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_cuentas_activas_efectivo_nequi
 ON public.cuentas(negocio_id,tipo)
