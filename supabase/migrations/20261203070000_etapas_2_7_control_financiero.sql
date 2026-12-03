@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION public.proteger_flag_ingreso_anulacion()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path TO 'public','pg_temp'
-AS $
+AS $$
 BEGIN
   IF TG_OP='INSERT' THEN
     IF NEW.conservar_ingreso_anulacion IS TRUE
@@ -19,7 +19,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.proteger_flag_ingreso_anulacion() FROM PUBLIC,anon,authenticated;
 DROP TRIGGER IF EXISTS trg_proteger_flag_ingreso_anulacion_insert ON public.ventas;
 CREATE TRIGGER trg_proteger_flag_ingreso_anulacion_insert
