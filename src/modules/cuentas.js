@@ -1,5 +1,5 @@
 // Módulo de cuentas: Efectivo barbería, Nequi barbería y otras, con saldo inicial y saldo actual.
-const TIPOS={EFECTIVO:'Efectivo',NEQUI:'Nequi',BANCO:'Banco',OTRA:'Otra cuenta'};
+const TIPOS={EFECTIVO:'Efectivo oficina',NEQUI:'Nequi'};
 export function crearModuloCuentas(deps) {
  const { $, dlg, sb, S, esc, dinero, traducir, toast, bonito=x=>String(x??'') } = deps;
  const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -37,17 +37,14 @@ export function crearModuloCuentas(deps) {
    return `<article class="ct-card${c.estado==='ACTIVO'?'':' off'}"><div class="ct-card-top"><span class="ct-ico t-${esc(c.tipo)}">${ICO[c.tipo]||'◎'}</span><div class="ct-id"><strong>${esc(c.nombre)}</strong><small>${esc(c.detalle||'Sin detalle')}</small></div><span class="ct-badge">${c.estado==='ACTIVO'?(TIPOS[c.tipo]||'Otra cuenta'):'Inactiva'}</span></div>
    <div class="ct-balance"><small>Saldo actual</small><strong>${dinero(m.saldo)}</strong>${c.tipo==='EFECTIVO'&&abierta?`<small>Caja abierta: ${enCaja===null?'—':dinero(enCaja)} en el cajón. Entra a esta cuenta cuando se cierre la caja.</small>`:''}</div>
    <dl class="ct-stats"><div><dt>Saldo inicial</dt><dd>${dinero(c.saldo_inicial||0)}</dd><small>${sin?'Sin registrar':esc(c.fecha_saldo_inicial)}</small></div><div><dt>Entradas</dt><dd class="in">${dinero(m.ingresos)}</dd></div><div><dt>Salidas</dt><dd class="out">${salidas?dinero(m.salidas):'—'}</dd></div></dl>
-   <div class="ct-actions"><button class="btn" data-mv="${c.id}">Movimientos</button><button class="btn sec" data-rt="${c.id}">Retirar dinero</button><details class="ct-menu"><summary aria-label="Más opciones">⋯</summary><div><button data-si="${c.id}">Saldo inicial</button><button data-ed="${c.id}">Editar cuenta</button></div></details></div></article>`};
-  main.innerHTML=`<section class="ct"><header class="ct-head"><div><span class="ct-eyebrow">CONTROL FINANCIERO</span><h2>Cuentas</h2><p>Saldo de cada cuenta de la barbería. De aquí sale la base para abrir la caja; lo cobrado en efectivo vuelve al cerrarla.</p></div><button class="btn" id="cu-nueva">＋ Nueva cuenta</button></header>
+   <div class="ct-actions"><button class="btn" data-mv="${c.id}">Movimientos</button><button class="btn sec" data-rt="${c.id}">Retirar dinero</button></div></article>`};
+  main.innerHTML=`<section class="ct"><header class="ct-head"><div><span class="ct-eyebrow">CONTROL FINANCIERO</span><h2>Cuentas</h2><p>Saldo de cada cuenta de la barbería. De aquí sale la base para abrir la caja; lo cobrado en efectivo vuelve al cerrarla.</p></div></header>
    <div class="ct-kpis">${kpi('Total disponible',total,'')}${activas.filter(c=>c.tipo==='EFECTIVO').map(c=>kpi('En efectivo',M[c.id].saldo)).join('')}${activas.filter(c=>c.tipo!=='EFECTIVO').length?kpi('En cuentas digitales',activas.filter(c=>c.tipo!=='EFECTIVO').reduce((t,c)=>t+M[c.id].saldo,0)):''}</div>
    <div class="ct-grid">${lista.length?lista.map(tarjeta).join(''):'<p class="empty">Aún no hay cuentas.</p>'}</div>
    <p class="ct-note">Lo que se cobra o se paga por transferencia (incluidas liquidaciones y anticipos) se asocia a la cuenta Nequi. El efectivo de la caja entra a Efectivo barbería solo al cerrarla (se suma lo contado y se descuenta la base con la que se abrió).</p></section>`;
-  $('#cu-nueva').onclick=()=>formCuenta(null);
   const por=id=>lista.find(c=>c.id===id);
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>detalle(por(b.dataset.mv),unicaDe(por(b.dataset.mv))));
   document.querySelectorAll('[data-rt]').forEach(b=>{const c=por(b.dataset.rt);b.onclick=()=>formRetiro(c,M[c.id].saldo)});
-  document.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>formSaldo(por(b.dataset.si)));
-  document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>formCuenta(por(b.dataset.ed)));
  }
  async function detalle(c,unica,rango){
   const main=$('#main'),nid=S.perfil.negocio_id,ef=c.tipo==='EFECTIVO',hoyS=hoy(),r0=rango||{desde:hoyS.slice(0,8)+'01',hasta:hoyS};
@@ -81,7 +78,7 @@ export function crearModuloCuentas(deps) {
   $('#mv-volver').onclick=cuentas;$('#mv-d').onchange=nuevo;$('#mv-h').onchange=nuevo;
  }
  function formRetiro(c,saldo){
-  dlg.innerHTML=`<form id="df"><h2>Retirar dinero · ${esc(c.nombre)}</h2><p class="mute">Saldo actual: <strong>${dinero(saldo)}</strong>. El retiro queda registrado como salida de esta cuenta y en la caja abierta.</p><label for="rt_v">Valor a retirar (COP)</label><input id="rt_v" type="number" min="1" step="1" inputmode="decimal" required><label for="rt_m">Motivo</label><input id="rt_m" maxlength="180" placeholder="Ej. Retiro del dueño, consignación" required><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Retirar</button></div></form>`;
+  dlg.innerHTML=`<form id="df"><h2>Retirar dinero · ${esc(c.nombre)}</h2><p class="mute">Saldo actual: <strong>${dinero(saldo)}</strong>. El retiro sale directamente de esta cuenta y no requiere caja abierta.</p><label for="rt_v">Valor a retirar (COP)</label><input id="rt_v" type="number" min="1" step="1" inputmode="decimal" required><label for="rt_m">Motivo</label><input id="rt_m" maxlength="180" placeholder="Ej. Retiro del dueño, consignación" required><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Retirar</button></div></form>`;
   dlg.showModal();$('#cx').onclick=()=>dlg.close();
   let g=false;$('#df').onsubmit=async e=>{e.preventDefault();if(g)return;const v=Number($('#rt_v').value),m=$('#rt_m').value.trim();
    if(!(v>0))return toast('Escribe un valor mayor que cero.',true);if(m.length<3)return toast('Escribe el motivo del retiro.',true);
