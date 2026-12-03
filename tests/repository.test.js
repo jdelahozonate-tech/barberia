@@ -687,8 +687,9 @@ test('las comisiones nuevas guardan porcentaje y base neta, sin comisión en pro
   const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261121000000_comisiones_perfiles_barberos.sql'), 'utf8');
   const liquidaciones = readFileSync(resolve(root, 'supabase/migrations/20261120070000_liquidaciones_profesionales_barberos.sql'), 'utf8');
-  assert.match(ventas, /porcentaje_comision_aplicado:porcentaje/);
-  assert.match(ventas, /base_comision:base/);
+  const transacciones = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.match(transacciones, /porcentaje_comision_aplicado,base_comision/);
+  assert.match(transacciones, /v_base := GREATEST/);
   assert.match(ventas, /const brutoLinea=l\.i\.p\*l\.q/);
   assert.match(ventas, /c\.ds\*brutoLinea\/c\.br/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS porcentaje_comision_aplicado/);
@@ -751,6 +752,7 @@ test('la disponibilidad y los enlaces privados de Agenda validan el negocio y se
 
 test('el cobro de citas marca ATENDIDA y permite productos y servicios adicionales', () => {
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  const transacciones = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
   assert.match(ventas, /in\('estado',\['PENDIENTE','CONFIRMADA','ATENDIDA'\]\)/);
   assert.match(ventas, /update\(\{estado:'ATENDIDA'\}\)/);
   assert.match(ventas, /tipo==='SERVICIOS'\?x\.k\.startsWith\('s:'\):true/);
