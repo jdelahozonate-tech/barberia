@@ -46,6 +46,7 @@ export function crearModuloCuentas(deps) {
    <div class="ct-kpis">${kpi('Total disponible',total,'')}${activas.filter(c=>c.tipo==='EFECTIVO').map(c=>kpi('En efectivo',M[c.id].saldo)).join('')}${activas.filter(c=>c.tipo!=='EFECTIVO').length?kpi('En cuentas digitales',activas.filter(c=>c.tipo!=='EFECTIVO').reduce((t,c)=>t+M[c.id].saldo,0)):''}</div>
    <div class="ct-grid">${lista.length?lista.map(tarjeta).join(''):'<p class="empty">Aún no hay cuentas.</p>'}</div>
    <p class="ct-note">Lo que se cobra o se paga por transferencia (incluidas liquidaciones y anticipos) se asocia a la cuenta Nequi. El efectivo de la caja entra a Efectivo barbería solo al cerrarla (se suma lo contado y se descuenta la base con la que se abrió).</p></section>`;
+  $('#cu-traslado').onclick=()=>formTraslado(lista.filter(x=>x.estado==='ACTIVO'));
   const por=id=>lista.find(c=>c.id===id);
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>detalle(por(b.dataset.mv)));
   document.querySelectorAll('[data-rt]').forEach(b=>{const c=por(b.dataset.rt);b.onclick=()=>formRetiro(c,M[c.id].saldo)});
@@ -82,6 +83,18 @@ export function crearModuloCuentas(deps) {
    (V.length?V.slice().reverse().map(m=>'<div class="ct-row" role="row"><span class="ct-date">'+fm(m.f)+'</span><span class="ct-concept"><strong>'+esc(m.t)+'</strong><small>'+esc(m.d)+'</small></span><span class="num in">'+(m.e>0?'+'+dinero(m.e):'')+'</span><span class="num out">'+(m.s>0?'−'+dinero(m.s):'')+'</span><span class="num bal">'+dinero(m.saldo)+'</span></div>').join(''):'<p class="empty ct-empty">No hay movimientos en este período.</p>')+'</div><p class="ct-note">'+V.length+' movimiento'+(V.length===1?'':'s')+' en el período seleccionado.</p></section>';
   const nuevo=()=>detalle(c,{desde:$('#mv-d').value,hasta:$('#mv-h').value});
   $('#mv-volver').onclick=cuentas;$('#mv-d').onchange=nuevo;$('#mv-h').onchange=nuevo;
+ }
+ function formTraslado(cuentas){
+  if(cuentas.length<2)return toast('Se necesitan las dos cuentas activas para trasladar dinero.',true);
+  const opciones=cuentas.map(c=>'<option value="'+c.id+'">'+esc(c.nombre)+'</option>').join('');
+  dlg.innerHTML='<form id="df"><h2>Trasladar dinero</h2><p class="mute">Un traslado mueve dinero entre cuentas; no se registra como gasto.</p><label>Cuenta de origen<select id="tr-o">'+opciones+'</select></label><label>Cuenta de destino<select id="tr-d">'+opciones+'</select></label><label>Valor<input id="tr-v" type="number" min="1" step="1" required></label><label>Motivo<input id="tr-m" maxlength="180" required></label><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Confirmar traslado</button></div></form>';
+  dlg.showModal();$('#cx').onclick=()=>dlg.close();
+  let guardando=false;$('#df').onsubmit=async e=>{e.preventDefault();if(guardando)return;const origen=$('#tr-o').value,destino=$('#tr-d').value,valor=Number($('#tr-v').value),motivo=$('#tr-m').value.trim();
+   if(origen===destino)return toast('Selecciona cuentas diferentes.',true);if(!(valor>0)||motivo.length<3)return toast('Revisa el valor y el motivo del traslado.',true);
+   guardando=true;const b=e.target.querySelector('button[type="submit"],button:not([type])');if(b)b.disabled=true;
+   const{error}=await sb.rpc('trasladar_dinero_cuenta',{p_cuenta_origen:origen,p_cuenta_destino:destino,p_valor:valor,p_motivo:motivo});
+   if(error){guardando=false;if(b)b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Traslado registrado');cuentas();
+  };
  }
  function formRetiro(c,saldo){
   dlg.innerHTML=`<form id="df"><h2>Retirar dinero · ${esc(c.nombre)}</h2><p class="mute">Saldo actual: <strong>${dinero(saldo)}</strong>. El retiro sale directamente de esta cuenta y no requiere caja abierta.</p><label for="rt_v">Valor a retirar (COP)</label><input id="rt_v" type="number" min="1" step="1" inputmode="decimal" required><label for="rt_m">Motivo</label><input id="rt_m" maxlength="180" placeholder="Ej. Retiro del dueño, consignación" required><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Retirar</button></div></form>`;
