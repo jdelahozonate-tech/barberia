@@ -1009,6 +1009,9 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(sql, /validar_origen_pago_compra/);
   assert.match(sql, /traslados_cuentas/);
   assert.match(sql, /proteger_saldo_inicial_cuenta/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.conciliaciones_cuentas/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.conciliar_cuenta/);
+  assert.match(sql, /IF v_cuenta\.tipo='NEQUI' AND EXISTS/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.validar_origen_gasto/);
   assert.match(fuentes, /liquidar_barbero_con_fuentes/);
   assert.match(fuentes, /registrar_anticipo_barbero_fuente/);
@@ -1016,6 +1019,8 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(cuentas, /trasladar_dinero_cuenta/);
   assert.doesNotMatch(cuentas, /unicaDe/);
   assert.match(cuentas, /pendiente de conciliación histórica/);
+  assert.match(cuentas, /data-conciliar/);
+  assert.match(cuentas, /saldo_cuenta_financiera/);
   assert.match(finanzas, /liquidar_barbero_con_fuentes/);
   assert.match(finanzas, /registrar_anticipo_barbero_fuente/);
   assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
