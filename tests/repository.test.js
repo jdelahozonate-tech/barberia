@@ -605,16 +605,17 @@ test('los pagos de compras requieren caja abierta en base de datos', () => {
 });
 
 
-test('ventas, compras, gastos y pagos requieren caja abierta en interfaz y Supabase', () => {
+test('ventas requieren caja abierta y egresos permiten elegir fuente con validación de saldo', () => {
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
   const productos = readFileSync(resolve(root, 'src/modules/productos.js'), 'utf8');
   const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261119020000_exigir_caja_abierta_operaciones.sql'), 'utf8');
   assert.match(ventas, /Para registrar una venta, primero abre la caja/);
   assert.match(ventas, /La caja se cerró\. Abre una caja para registrar la venta/);
-  assert.match(finanzas, /Para registrar un gasto, primero abre la caja/);
-  assert.match(finanzas, /Abre Caja para registrar el pago/);
-  assert.match(finanzas, /registrar_abono_liquidacion_barbero/);
+  assert.match(finanzas, /¿De dónde sale el dinero\?/);
+  assert.match(finanzas, /No hay caja abierta para usar efectivo del cajón/);
+  assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
+  assert.match(finanzas, /registrar_anticipo_barbero_fuente/);
   for (const table of ['ventas', 'pagos', 'compras_inventario', 'gastos', 'pagos_compras_inventario']) {
     assert.match(sql, new RegExp('ON public\\.' + table));
   }
@@ -917,7 +918,7 @@ test('módulo de cuentas, resumen del día del barbero y control de efectivo en 
   const fin = readFileSync(new URL('../src/modules/finanzas.js', import.meta.url), 'utf8');
   const mig = readFileSync(new URL('../supabase/migrations/20261129000000_cuentas_caja_clientes_barbero.sql', import.meta.url), 'utf8');
   assert.ok(idx.includes("['cuentas','Cuentas',1]") && idx.includes('crearModuloCuentas') && idx.includes('crearModuloResumen'));
-  assert.ok(fin.includes("rpc('efectivo_en_caja')") && fin.includes('No hay suficiente efectivo en caja'));
+  assert.ok(fin.includes("rpc('efectivo_en_caja')") && fin.includes('liq-caja') && fin.includes('liq-oficina') && fin.includes('liq-nequi'));
   assert.ok(mig.includes('efectivo_en_caja') && mig.includes('cambiar_porcentaje_barbero') && mig.includes('cliente_es_de_mi_barbero'));
 });
 
