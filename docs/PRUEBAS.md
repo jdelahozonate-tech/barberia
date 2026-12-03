@@ -135,3 +135,23 @@ Antes de publicar:
 10. Probar aislamiento entre dos negocios y permisos de Storage: solo administración puede cargar o reemplazar fotos; el barbero solo puede leer su propia ficha.
 
 La migración conserva NULL en los snapshots históricos deliberadamente; no reconstruye porcentajes pasados a partir de precios actuales.
+
+
+## Validación del control financiero por etapas
+
+Apertura y cierre se ejecutan mediante RPC transaccionales. La base se valida contra Efectivo oficina; el cierre recalcula el efectivo esperado en el servidor y rechaza la operación si los movimientos cambiaron desde que se mostró el arqueo.
+
+Ventas y abonos usan operaciones transaccionales: cabecera, detalle, pagos, inventario, estado de cita y saldo se confirman juntos o se revierten juntos. Los métodos permitidos son efectivo y transferencia a Nequi.
+
+Los pagos a proveedores y las liquidaciones/anticipos usan funciones con fuente explícita (CAJA, OFICINA, NEQUI). Las migraciones de pagos por fuente se instalaron y verificaron en Supabase.
+
+La anulación devuelve inventario mediante el trigger existente y conserva el historial. La devolución de dinero al cliente no se ejecuta automáticamente: debe registrarse como egreso desde la fuente real. Antes de automatizarla debe definirse si se permiten devoluciones parciales y qué autorización exigen.
+
+Pruebas manuales pendientes para certificar el cierre integral:
+- Apertura con saldo suficiente, saldo insuficiente y doble apertura simultánea.
+- Cierre cuadrado, faltante, sobrante y movimiento concurrente durante el arqueo.
+- Venta de servicios, productos y mixta; pago completo, fiado autorizado y abonos parciales.
+- Dos ventas concurrentes que intenten consumir el mismo stock.
+- Pagos a proveedores y liquidaciones desde Caja, Efectivo oficina y Nequi.
+- Anulación de venta con devolución de stock y verificación separada del efectivo realmente reembolsado.
+- Conciliación posterior y comparación de saldos de Efectivo oficina y Nequi con los saldos reales.
