@@ -1084,3 +1084,14 @@ test('las anulaciones no borran los cobros del saldo financiero; el reembolso se
   assert.doesNotMatch(sql, /v2\\.estado_venta<>'ANULADA'/);
   assert.doesNotMatch(sql, /v\\.estado_venta<>'ANULADA' AND p\\.cuenta_id/);
 });
+
+
+test('los reembolsos tienen categoría separada y no duplican la utilidad operativa', () => {
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const inicio = readFileSync(resolve(root, 'src/modules/inicio.js'), 'utf8');
+  const ganancia = readFileSync(resolve(root, 'src/modules/ganancia.js'), 'utf8');
+  assert.match(finanzas, /DEVOLUCION_VENTA/);
+  assert.match(inicio, /DEVOLUCION_VENTA/);
+  assert.match(inicio, /'DEVOLUCION':'GASTO'/);
+  assert.match(ganancia, /'DEVOLUCION_VENTA'/);
+});
