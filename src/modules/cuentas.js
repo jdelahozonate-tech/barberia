@@ -8,7 +8,7 @@ export function crearModuloCuentas(deps) {
  function movimientos(c,pagos,gastos,compras,traslados,cajas){
   const d=c.fecha_saldo_inicial?new Date(desde(c.fecha_saldo_inicial)):null,despues=t=>!d||new Date(t)>=d;
   const ef=c.tipo==='EFECTIVO';
-  const ing=ef?[]:pagos.filter(p=>despues(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&p.cuenta_id===c.id);
+  const ing=ef?[]:pagos.filter(p=>despues(p.fecha_hora)&&p.cuenta_id===c.id);
   const sal=[...gastos.filter(g=>despues(g.fecha_hora)&&g.cuenta_id===c.id).map(g=>Number(g.valor)),...compras.filter(p=>despues(p.fecha_pago)&&p.cuenta_id===c.id).map(p=>Number(p.valor_pago))];
   const ts=traslados.filter(t=>despues(t.fecha_hora));
   const ti=ts.filter(t=>t.cuenta_destino_id===c.id).reduce((s,t)=>s+Number(t.valor||0),0);
@@ -85,7 +85,7 @@ export function crearModuloCuentas(deps) {
   const dif=k=>Number(k.diferencia||0),cajaMov=k=>[{f:k.fecha_apertura,e:0,s:Number(k.saldo_inicial||0),t:'Base para abrir la caja',d:'Sale de Efectivo oficina'},...(k.estado_caja==='CERRADA'?[{f:k.fecha_cierre,e:Number(k.efectivo_contado||0),s:0,t:'Cierre de caja',d:'Efectivo contado'+(dif(k)?' · '+(dif(k)>0?'sobrante ':'faltante ')+dinero(Math.abs(dif(k))):' · cuadrado')}]:[])];
   const L=[
    ...(ef?(rj.data||[]).filter(k=>ok(k.fecha_apertura)).flatMap(cajaMov):[]),
-   ...(!ef?(rp.data||[]).filter(p=>ok(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&p.cuenta_id===c.id).map(p=>({f:p.fecha_hora,e:Number(p.valor_pago),s:0,t:'Cobro · '+(p.ventas?.clientes?.nombre||'Cliente de paso'),d:(p.ventas?.barberos?.nombre?'Barbero: '+p.ventas.barberos.nombre+' · ':'')+bonito(p.metodo_pago)})):[]),
+   ...(!ef?(rp.data||[]).filter(p=>ok(p.fecha_hora)&&p.cuenta_id===c.id).map(p=>({f:p.fecha_hora,e:Number(p.valor_pago),s:0,t:'Cobro · '+(p.ventas?.clientes?.nombre||'Cliente de paso'),d:(p.ventas?.barberos?.nombre?'Barbero: '+p.ventas.barberos.nombre+' · ':'')+bonito(p.metodo_pago)})):[]),
    ...(rg.data||[]).filter(g=>ok(g.fecha_hora)&&g.cuenta_id===c.id).map(g=>({f:g.fecha_hora,e:0,s:Number(g.valor),t:g.descripcion||bonito(g.categoria_gasto),d:bonito(g.categoria_gasto||'Gasto')+' · '+bonito(g.metodo_pago)})),
    ...(rk.data||[]).filter(p=>ok(p.fecha_pago)&&p.cuenta_id===c.id).map(p=>({f:p.fecha_pago,e:0,s:Number(p.valor_pago),t:'Pago de compra de inventario',d:bonito(p.metodo_pago)})),
    ...(rt.data||[]).filter(t=>ok(t.fecha_hora)&&(t.cuenta_origen_id===c.id||t.cuenta_destino_id===c.id)).map(t=>({f:t.fecha_hora,e:t.cuenta_destino_id===c.id?Number(t.valor):0,s:t.cuenta_origen_id===c.id?Number(t.valor):0,t:'Traslado entre cuentas',d:t.motivo||'Movimiento interno'})),
