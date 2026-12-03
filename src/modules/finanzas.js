@@ -1,6 +1,6 @@
 // Módulo de caja, gastos y liquidación de comisiones.
 export function crearModuloFinanzas(deps) {
- const { $, dlg, sb, S, esc, dinero, hora, bonito, toast, METODOS, fila2, fm } = deps;
+ const { $, dlg, sb, S, esc, dinero, hora, bonito, toast, fila2, fm } = deps;
 async function caja(){
  const main=$('#main'),nid=S.perfil.negocio_id;
  const {data:cj,error:errorCaja}=await sb.from('cajas').select('*').eq('negocio_id',nid).eq('estado_caja','ABIERTA').maybeSingle();
