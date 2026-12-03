@@ -1128,5 +1128,5 @@ test('la migración financiera nueva usa delimitadores SQL balanceados', () => {
 
 test('la definición de anular_venta queda cerrada antes de aplicar sus permisos', () => {
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
-  assert.match(sql, /\\$function\\$;\\s*REVOKE ALL ON FUNCTION public\\.anular_venta/);
+  assert.ok(sql.includes('$function$;\nREVOKE ALL ON FUNCTION public.anular_venta'));
 });
