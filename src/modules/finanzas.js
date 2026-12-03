@@ -271,7 +271,9 @@ function prepararLiquidacion(id,p,cajaAbierta){
   '<label>Observaciones<textarea id="liq-observaciones" rows="2"></textarea></label><p class="liquidation-hint" id="liq-saldo"></p><div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
  dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();transferenciasLiquidacion(p);
  Promise.all([cajaAbierta?efectivoDisponible():Promise.resolve(0),saldoOficina(),saldoDigital()]).then(([c,o,n])=>{
-  if(!dlg.open)return;efectivoCaja=c??0;saldoOficinaActual=o??0;saldoNequi=n??0;
+  if(!dlg.open)return;
+  if(c===null||o===null||n===null){$('#liq-caja-disp').textContent='No fue posible consultar una o más fuentes. No se habilitará el pago hasta verificar los saldos.';$('#liq-oficina-disp').textContent='Verifica la conexión y vuelve a abrir la liquidación.';$('#liq-nequi-disp').textContent='';return}
+  efectivoCaja=c;saldoOficinaActual=o;saldoNequi=n;
   $('#liq-caja-disp').textContent='Disponible: '+dinero(efectivoCaja);$('#liq-oficina-disp').textContent='Disponible: '+dinero(saldoOficinaActual);$('#liq-nequi-disp').textContent='Disponible: '+dinero(saldoNequi);saldosCargados=true;calc();
  }).catch(()=>{});
  const calc=()=>{
