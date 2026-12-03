@@ -342,7 +342,7 @@ async function verLiquidacion(l){
   const valor=Number($('#abono-valor').value);
   if(!(valor>0)||valor>Number(l.saldo_pendiente))return toast('El abono debe ser positivo y no superar el saldo.',true);
   b.disabled=true;
-  const{error}=await sb.rpc('registrar_abono_liquidacion_barbero',{p_liquidacion_id:l.id,p_valor:valor,p_metodo_pago:$('#abono-metodo').value,p_motivo:$('#abono-motivo').value.trim()});
+  const{error}=await sb.rpc('registrar_abono_liquidacion_barbero_fuente',{p_liquidacion_id:l.id,p_valor:valor,p_fuente:$('#abono-fuente').value,p_motivo:$('#abono-motivo').value.trim()});
   if(error){b.disabled=false;return toast(traducir(error.message),true)}
   toast('Abono registrado en Caja');historialLiquidaciones();
  };
