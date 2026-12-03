@@ -32,7 +32,8 @@ export function crearModuloCuentas(deps) {
    sb.from('cajas').select('id,fecha_apertura,fecha_cierre,saldo_inicial,efectivo_contado,estado_caja').eq('negocio_id',nid)]);
   const fallo=[rc,rp,rg,rk,rt,rj].find(r=>r.error);if(fallo)return toast('No fue posible cargar las cuentas: '+traducir(fallo.error.message),true);
   const lista=(rc.data||[]).filter(x=>['EFECTIVO','NEQUI'].includes(x.tipo)),pagos=rp.data||[],gastos=rg.data||[],compras=rk.data||[],traslados=rt.data||[],cajas=rj.data||[],abierta=cajas.find(k=>k.estado_caja==='ABIERTA');
-  const pendientesLegacy=[...gastos.filter(g=>g.metodo_pago!=='EFECTIVO'&&!g.cuenta_id).map(g=>Number(g.valor||0)),...compras.filter(p=>p.metodo_pago!=='EFECTIVO'&&!p.cuenta_id).map(p=>Number(p.valor_pago||0))],totalPendienteLegacy=pendientesLegacy.reduce((s,v)=>s+v,0);
+  const fechaInicioNequi=lista.find(x=>x.tipo==='NEQUI')?.fecha_saldo_inicial,desdeNequi=fechaInicioNequi?new Date(desde(fechaInicioNequi)):null;
+  const pendientesLegacy=[...gastos.filter(g=>g.metodo_pago!=='EFECTIVO'&&!g.cuenta_id&&(!desdeNequi||new Date(g.fecha_hora)>=desdeNequi)).map(g=>Number(g.valor||0)),...compras.filter(p=>p.metodo_pago!=='EFECTIVO'&&!p.cuenta_id&&(!desdeNequi||new Date(p.fecha_pago)>=desdeNequi)).map(p=>Number(p.valor_pago||0))],totalPendienteLegacy=pendientesLegacy.reduce((s,v)=>s+v,0);
   let enCaja=null;if(abierta){const{data:ec}=await sb.rpc('efectivo_en_caja');enCaja=ec==null?null:Number(ec)}
   const orden=c=>({EFECTIVO:0,NEQUI:1}[c.tipo]??2);lista.sort((a,b)=>orden(a)-orden(b)||a.nombre.localeCompare(b.nombre));
   const M=Object.fromEntries(lista.map(c=>[c.id,movimientos(c,pagos,gastos,compras,false,cajas,traslados)]));
