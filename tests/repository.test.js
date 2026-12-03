@@ -754,7 +754,7 @@ test('el cobro de citas marca ATENDIDA y permite productos y servicios adicional
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
   const transacciones = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
   assert.match(ventas, /in\('estado',\['PENDIENTE','CONFIRMADA','ATENDIDA'\]\)/);
-  assert.match(ventas, /update\(\{estado:'ATENDIDA'\}\)/);
+  assert.match(transacciones, /UPDATE public\\.citas SET estado='ATENDIDA'/);
   assert.match(ventas, /tipo==='SERVICIOS'\?x\.k\.startsWith\('s:'\):true/);
   assert.match(ventas, /class="btn sec rm" aria-label="Quitar ítem"/);
   assert.match(ventas, /trg_salida_inventario|tipo_item:s\?'SERVICIO':'PRODUCTO'/);
