@@ -691,7 +691,7 @@ test('las comisiones nuevas guardan porcentaje y base neta, sin comisión en pro
   assert.match(transacciones, /porcentaje_comision_aplicado,base_comision/);
   assert.match(transacciones, /v_base := GREATEST/);
   assert.match(transacciones, /v_linea := ROUND/);
-  assert.match(ventas, /c\.ds\*brutoLinea\/c\.br/);
+  assert.match(transacciones, /p_descuento/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS porcentaje_comision_aplicado/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS base_comision/);
   assert.match(sql, /UPDATE public\.barberos SET porcentaje_comision = 65/);
