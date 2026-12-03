@@ -780,7 +780,6 @@ BEGIN
     AND negocio_id = v_negocio;
   -- El trigger trg_devolver_inventario conserva la devolución de existencias.
 END;
-$function$
-
+$function$;
 REVOKE ALL ON FUNCTION public.anular_venta(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.anular_venta(uuid) TO authenticated;
