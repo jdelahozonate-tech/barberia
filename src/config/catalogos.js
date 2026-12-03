@@ -14,7 +14,7 @@ export function crearConfigCatalogos(ADM, dinero) {
  productos:{t:'Productos',uno:'producto',w:ADM,
   f:[['nombre','Nombre','text',1],['categoria','Categoría','text'],['descripcion','Descripción','area'],['costo_unitario','Costo de compra','number'],['precio_venta','Precio de venta','number',1],['stock_minimo','Stock mínimo','number']],
   l:r=>[r.nombre,dinero(r.precio_venta)+', en stock: '+(r.existencias??0)]},
- cuentas:{t:'Cuentas de recaudo',uno:'cuenta',w:ADM,
+ cuentas:{t:'Cuentas de recaudo',uno:'cuenta',w:[],
   f:[['nombre','Nombre (ej. Nequi Harold)','text',1],['detalle','Número o detalle','text']],
   l:r=>[r.nombre,r.detalle||'Sin detalle']}
 };;

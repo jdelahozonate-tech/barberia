@@ -1,7 +1,6 @@
 // Módulo de pedidos de compra realizados por la barbería a sus proveedores.
 export function crearModuloPedidos(deps) {
  const { $, dlg, sb, S, esc, dinero, toast } = deps;
- const METODOS=['EFECTIVO','TRANSFERENCIA','TARJETA','NEQUI','DAVIPLATA'];
  const admin=()=>['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol);
  const nid=()=>S.perfil.negocio_id;
  const zona=()=>S.negocio?.zona_horaria||'America/Bogota';
@@ -87,10 +86,15 @@ export function crearModuloPedidos(deps) {
   if(error)return toast(error.message,true);dlg.close();toast('Pedido marcado como '+estadoTexto(estado).toLowerCase());pedidosVista();
  }
  async function recepcion(p){
-  const{data:caja,error}=await sb.from('cajas').select('id').eq('negocio_id',nid()).eq('estado_caja','ABIERTA').maybeSingle();
-  if(error)return toast(error.message,true);if(!caja?.id)return toast('Abre la caja del turno actual para registrar la recepción.',true);
+  const [rc,ra]=await Promise.all([
+   sb.from('cajas').select('id').eq('negocio_id',nid()).eq('estado_caja','ABIERTA').maybeSingle(),
+   sb.from('cuentas').select('id,tipo').eq('negocio_id',nid()).eq('estado','ACTIVO').in('tipo',['EFECTIVO','NEQUI'])
+  ]);
+  if(rc.error)return toast(rc.error.message,true);if(ra.error)return toast(ra.error.message,true);
+  const caja=rc.data,cuentas=ra.data||[],oficina=cuentas.find(x=>x.tipo==='EFECTIVO'),nequi=cuentas.find(x=>x.tipo==='NEQUI');
+  const fuentes='<option value="PENDIENTE">No pagar ahora</option>'+(caja?.id?'<option value="CAJA">Caja del turno</option>':'')+(oficina?'<option value="OFICINA">Efectivo oficina</option>':'')+(nequi?'<option value="NEQUI">Nequi</option>':'');
   const items=p.detalle_pedidos_proveedores||[];
-  dlg.innerHTML='<form id="supplier-receive-form" class="supplier-order-form"><header><span class="supplier-orders-eyebrow">ENTRADA A INVENTARIO</span><h2>Recibir pedido</h2><p>Confirma cantidades y costos reales. Al guardar se creará una compra y se actualizarán las existencias.</p></header><div class="supplier-receive-lines">'+items.map(d=>'<div class="supplier-receive-line" data-detail="'+d.id+'" data-product="'+d.producto_id+'"><strong>'+esc(d.nombre_producto)+'</strong><label>Cantidad recibida<input class="sr-qty" type="number" min="0.001" step="0.001" value="'+Number(d.cantidad)+'" required></label><label>Costo unitario real<input class="sr-cost" type="number" min="0" step="0.01" value="'+Number(d.costo_estimado)+'" required></label></div>').join('')+'</div><label>Fecha de compra / recepción<input id="sr-date" type="date" value="'+hoy()+'" max="'+hoy()+'" required></label><label>Número de factura del proveedor<input id="sr-invoice" maxlength="100"></label><label>Fecha de vencimiento (si queda saldo)<input id="sr-due" type="date"></label><div class="supplier-order-total"><span>Total real de recepción</span><strong id="sr-total">'+dinero(0)+'</strong></div><label>Valor pagado ahora<input id="sr-paid" type="number" min="0" step="0.01" value="0" required></label><label>Método de pago<select id="sr-method">'+METODOS.map(m=>'<option>'+m+'</option>').join('')+'</select></label><label>Referencia de pago<input id="sr-ref" value="Pedido '+String(p.id).slice(0,8)+'"></label><label>Observaciones<textarea id="sr-notes" rows="2">'+esc(p.observaciones||'')+'</textarea></label><div class="acts"><button type="button" class="btn sec" id="sr-close">Cancelar</button><button class="btn" id="sr-save">Confirmar recepción e ingresar inventario</button></div></form>';
+  dlg.innerHTML='<form id="supplier-receive-form" class="supplier-order-form"><header><span class="supplier-orders-eyebrow">ENTRADA A INVENTARIO</span><h2>Recibir pedido</h2><p>Confirma cantidades y costos reales. Puedes pagar desde Caja, Efectivo oficina o Nequi, o dejar el saldo pendiente.</p></header><div class="supplier-receive-lines">'+items.map(d=>'<div class="supplier-receive-line" data-detail="'+d.id+'" data-product="'+d.producto_id+'"><strong>'+esc(d.nombre_producto)+'</strong><label>Cantidad recibida<input class="sr-qty" type="number" min="0.001" step="0.001" value="'+Number(d.cantidad)+'" required></label><label>Costo unitario real<input class="sr-cost" type="number" min="0" step="0.01" value="'+Number(d.costo_estimado)+'" required></label></div>').join('')+'</div><label>Fecha de compra / recepción<input id="sr-date" type="date" value="'+hoy()+'" max="'+hoy()+'" required></label><label>Número de factura del proveedor<input id="sr-invoice" maxlength="100"></label><label>Fecha de vencimiento (si queda saldo)<input id="sr-due" type="date"></label><div class="supplier-order-total"><span>Total real de recepción</span><strong id="sr-total">'+dinero(0)+'</strong></div><label>Valor pagado ahora<input id="sr-paid" type="number" min="0" step="0.01" value="0" required></label><label>Fuente del pago<select id="sr-source">'+fuentes+'</select></label><label>Referencia de pago<input id="sr-ref" value="Pedido '+String(p.id).slice(0,8)+'"></label><label>Observaciones<textarea id="sr-notes" rows="2">'+esc(p.observaciones||'')+'</textarea></label><div class="acts"><button type="button" class="btn sec" id="sr-close">Cancelar</button><button class="btn" id="sr-save">Confirmar recepción e ingresar inventario</button></div></form>';
   $('#sr-close').onclick=()=>verPedido(p);
   const rows=()=>[...document.querySelectorAll('.supplier-receive-line')];
   const calc=()=>{let t=0;rows().forEach(r=>t+=(Number(r.querySelector('.sr-qty').value)||0)*(Number(r.querySelector('.sr-cost').value)||0));$('#sr-total').textContent=dinero(t);$('#sr-paid').max=t;return t};
@@ -98,11 +102,13 @@ export function crearModuloPedidos(deps) {
   $('#supplier-receive-form').onsubmit=async e=>{
    e.preventDefault();const b=$('#sr-save');if(b.disabled)return;
    const detalles=rows().map(r=>({detalle_id:r.dataset.detail,producto_id:r.dataset.product,cantidad:Number(r.querySelector('.sr-qty').value),costo_unitario:Number(r.querySelector('.sr-cost').value)}));
-   const totalReal=calc(),pagado=Number($('#sr-paid').value);
+   const totalReal=calc(),pagado=Number($('#sr-paid').value),fuente=$('#sr-source').value;
    if(detalles.some(x=>!Number.isFinite(x.cantidad)||x.cantidad<=0||!Number.isFinite(x.costo_unitario)||x.costo_unitario<0)||!Number.isFinite(pagado)||pagado<0||pagado>totalReal)return toast('Revisa cantidades, costos y el valor pagado. El abono no puede superar el total.',true);
+   if(pagado>0&&fuente==='PENDIENTE')return toast('Selecciona la fuente de donde sale el pago.',true);
+   if(fuente==='CAJA'&&!caja?.id)return toast('No hay una caja abierta para usar efectivo del cajón.',true);
    if($('#sr-due').value&&$('#sr-due').value<$('#sr-date').value)return toast('El vencimiento no puede ser anterior a la fecha de compra.',true);
    b.disabled=true;
-   const{data,error}=await sb.rpc('recibir_pedido_proveedor',{p_pedido_id:p.id,p_detalles:detalles,p_fecha_compra:$('#sr-date').value,p_valor_pagado:pagado,p_metodo_pago:$('#sr-method').value,p_caja_id:caja.id,p_numero_factura:$('#sr-invoice').value.trim()||null,p_fecha_vencimiento:$('#sr-due').value||null,p_referencia:$('#sr-ref').value.trim()||null,p_observaciones:$('#sr-notes').value.trim()||null});
+   const{data,error}=await sb.rpc('recibir_pedido_proveedor',{p_pedido_id:p.id,p_detalles:detalles,p_fecha_compra:$('#sr-date').value,p_valor_pagado:pagado,p_metodo_pago:fuente==='NEQUI'?'TRANSFERENCIA':'EFECTIVO',p_caja_id:fuente==='CAJA'?caja.id:null,p_numero_factura:$('#sr-invoice').value.trim()||null,p_fecha_vencimiento:$('#sr-due').value||null,p_referencia:$('#sr-ref').value.trim()||null,p_observaciones:$('#sr-notes').value.trim()||null});
    if(error){b.disabled=false;return toast(error.message,true)}
    dlg.close();toast('Recepción registrada. Se creó la compra y se actualizaron las existencias.');pedidosVista();
   };

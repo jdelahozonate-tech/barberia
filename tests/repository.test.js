@@ -605,16 +605,20 @@ test('los pagos de compras requieren caja abierta en base de datos', () => {
 });
 
 
-test('ventas, compras, gastos y pagos requieren caja abierta en interfaz y Supabase', () => {
+test('ventas requieren caja abierta y egresos permiten elegir fuente con validación de saldo', () => {
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
   const productos = readFileSync(resolve(root, 'src/modules/productos.js'), 'utf8');
   const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261119020000_exigir_caja_abierta_operaciones.sql'), 'utf8');
   assert.match(ventas, /Para registrar una venta, primero abre la caja/);
   assert.match(ventas, /La caja se cerró\. Abre una caja para registrar la venta/);
-  assert.match(finanzas, /Para registrar un gasto, primero abre la caja/);
-  assert.match(finanzas, /Abre Caja para registrar el pago/);
-  assert.match(finanzas, /registrar_abono_liquidacion_barbero/);
+  assert.match(finanzas, /¿De dónde sale el dinero\?/);
+  assert.match(finanzas, /gs-closed/);
+  assert.match(finanzas, /No hay caja abierta para usar efectivo del cajón/);
+  assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
+  assert.match(finanzas, /abono-fuente/);
+  assert.doesNotMatch(finanzas, /abono-metodo/);
+  assert.match(finanzas, /registrar_anticipo_barbero_fuente/);
   for (const table of ['ventas', 'pagos', 'compras_inventario', 'gastos', 'pagos_compras_inventario']) {
     assert.match(sql, new RegExp('ON public\\.' + table));
   }
@@ -917,7 +921,7 @@ test('módulo de cuentas, resumen del día del barbero y control de efectivo en 
   const fin = readFileSync(new URL('../src/modules/finanzas.js', import.meta.url), 'utf8');
   const mig = readFileSync(new URL('../supabase/migrations/20261129000000_cuentas_caja_clientes_barbero.sql', import.meta.url), 'utf8');
   assert.ok(idx.includes("['cuentas','Cuentas',1]") && idx.includes('crearModuloCuentas') && idx.includes('crearModuloResumen'));
-  assert.ok(fin.includes("rpc('efectivo_en_caja')") && fin.includes('No hay suficiente efectivo en caja'));
+  assert.ok(fin.includes("rpc('efectivo_en_caja')") && fin.includes('liq-caja') && fin.includes('liq-oficina') && fin.includes('liq-nequi'));
   assert.ok(mig.includes('efectivo_en_caja') && mig.includes('cambiar_porcentaje_barbero') && mig.includes('cliente_es_de_mi_barbero'));
 });
 
@@ -971,11 +975,70 @@ test('la app se adapta al dispositivo: clasificación, atributos y estilos por t
   assert.match(h, /html\[data-touch="si"\]/);
 });
 
-test('liquidación parcial: efectivo + transferencia', () => {
+test('liquidación parcial: pagos desde fuentes financieras identificadas', () => {
   const fin = readFileSync('src/modules/finanzas.js', 'utf8');
-  const mig = readFileSync('supabase/migrations/20261203000000_liquidacion_parcial_efectivo_transferencia.sql', 'utf8');
-  assert.match(mig, /p_pago_transferencia/);
-  assert.match(mig, /Paga el resto por transferencia/);
-  assert.match(fin, /p_pago_transferencia:c\.porTransf/);
-  assert.match(fin, /liq-dividir/);
+  const mig = readFileSync('supabase/migrations/20261203050000_liquidaciones_por_fuente.sql', 'utf8');
+  assert.match(fin, /liquidar_barbero_con_fuentes/);
+  assert.match(fin, /liq-caja/);
+  assert.match(fin, /liq-oficina/);
+  assert.match(fin, /liq-nequi/);
+  assert.match(mig, /p_pago_caja numeric/);
+  assert.match(mig, /p_pago_oficina numeric/);
+  assert.match(mig, /p_pago_nequi numeric/);
+});
+
+
+test('recepción de pedidos permite pagar desde Caja, oficina o Nequi', () => {
+  const pedidos = readFileSync(resolve(root, 'src/modules/pedidos.js'), 'utf8');
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203060000_pedidos_proveedores_fuente.sql'), 'utf8');
+  assert.match(pedidos, /sr-source/);
+  assert.match(pedidos, /Efectivo oficina/);
+  assert.match(pedidos, /Nequi/);
+  assert.match(pedidos, /p_caja_id:fuente==='CAJA'\?caja\.id:null/);
+  assert.match(sql, /Solo se exige caja cuando el pago sale físicamente del cajón/);
+  assert.match(sql, /registrar_compra_inventario/);
+});
+
+test('libro financiero: cada egreso identifica su cuenta y los traslados no son gastos', () => {
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203040000_libro_movimientos_financieros.sql'), 'utf8');
+  const fuentes = readFileSync(resolve(root, 'supabase/migrations/20261203050000_liquidaciones_por_fuente.sql'), 'utf8');
+  const cuentas = readFileSync(resolve(root, 'src/modules/cuentas.js'), 'utf8');
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  const catalogos = readFileSync(resolve(root, 'src/config/catalogos.js'), 'utf8');
+  const pedidosSql = readFileSync(resolve(root, 'supabase/migrations/20261203060000_pedidos_proveedores_fuente.sql'), 'utf8');
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS cuenta_id uuid REFERENCES public\.cuentas/);
+  assert.match(sql, /saldo_cuenta_financiera/);
+  assert.match(sql, /validar_origen_gasto/);
+  assert.match(sql, /validar_origen_pago_compra/);
+  assert.match(sql, /traslados_cuentas/);
+  assert.match(sql, /proteger_saldo_inicial_cuenta/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.conciliaciones_cuentas/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.conciliar_cuenta/);
+  assert.match(sql, /proteger_fuente_pago_venta/);
+  assert.match(sql, /IF v_cuenta\.tipo='NEQUI' AND EXISTS/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.validar_origen_gasto/);
+  for (const migration of [sql, fuentes, pedidosSql]) {
+    assert.equal((migration.match(/\$\$/g) || []).length % 2, 0, 'SQL dollar quotes must be balanced');
+    assert.doesNotMatch(migration, /AS \$(?!\$)/);
+  }
+  assert.match(fuentes, /liquidar_barbero_con_fuentes/);
+  assert.match(fuentes, /registrar_anticipo_barbero_fuente/);
+  assert.match(fuentes, /registrar_abono_liquidacion_barbero_fuente/);
+  assert.match(cuentas, /trasladar_dinero_cuenta/);
+  assert.match(cuentas, /Trasladar dinero a Nequi/);
+  assert.match(cuentas, /p_cuenta_destino:nequi\.id/);
+  assert.doesNotMatch(cuentas.slice(cuentas.indexOf('function formTraslado('), cuentas.indexOf('function formRetiro(')), /id="tr-d"/);
+  assert.match(sql, /v_origen\.tipo<>'EFECTIVO' OR v_destino\.tipo<>'NEQUI'/);
+  assert.match(sql, /Los traslados solo pueden salir de Efectivo oficina y entrar a Nequi/);
+  assert.doesNotMatch(cuentas, /unicaDe/);
+  assert.match(cuentas, /pendiente de conciliación histórica/);
+  assert.match(cuentas, /data-conciliar/);
+  assert.match(cuentas, /saldo_cuenta_financiera/);
+  assert.match(finanzas, /liquidar_barbero_con_fuentes/);
+  assert.match(finanzas, /registrar_anticipo_barbero_fuente/);
+  assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
+  assert.match(ventas, /Transferencia · Nequi/);
+  assert.doesNotMatch(ventas, /DAVIPLATA|TARJETA/);
+  assert.match(catalogos, /cuentas:\{t:'Cuentas de recaudo',uno:'cuenta',w:\[\]/);
 });

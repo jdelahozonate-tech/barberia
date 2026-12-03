@@ -1,6 +1,6 @@
 // Módulo de caja, gastos y liquidación de comisiones.
 export function crearModuloFinanzas(deps) {
- const { $, dlg, sb, S, esc, dinero, hora, bonito, toast, METODOS, fila2, fm } = deps;
+ const { $, dlg, sb, S, esc, dinero, hora, bonito, toast, fila2, fm } = deps;
 async function caja(){
  const main=$('#main'),nid=S.perfil.negocio_id;
  const {data:cj,error:errorCaja}=await sb.from('cajas').select('*').eq('negocio_id',nid).eq('estado_caja','ABIERTA').maybeSingle();
@@ -9,12 +9,12 @@ async function caja(){
   const[{data:ultima},{data:oficinaRaw}]=await Promise.all([sb.from('cajas').select('fecha_cierre,efectivo_contado,diferencia').eq('negocio_id',nid).eq('estado_caja','CERRADA').order('fecha_cierre',{ascending:false}).limit(1),sb.rpc('efectivo_oficina')]);
   const oficina=oficinaRaw==null?null:Number(oficinaRaw),u=ultima?.[0];
   main.innerHTML=`<section class="cash-shell">
-   <header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Caja</h2><p>Abre un turno para registrar ventas, gastos y pagos en efectivo.</p></div><div class="cash-head-actions"><button class="btn sec" id="cash-hist">Historial de caja</button><span class="cash-state closed"><i></i>Caja cerrada</span></div></header>
+   <header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Caja</h2><p>Abre un turno para registrar ventas, gastos y pagos en efectivo.</p></div><div class="cash-head-actions"><button class="btn sec" id="cash-hist">Historial de caja</button><button class="btn sec" id="gs-closed">Registrar gasto</button><span class="cash-state closed"><i></i>Caja cerrada</span></div></header>
    <section class="cash-open-panel"><div class="cash-open-copy"><span class="cash-panel-icon">▣</span><div><h3>Abrir caja</h3><p>Escribe la base con la que empieza el turno. Ese dinero sale del efectivo de la oficina y vuelve a la oficina cuando cierres la caja.</p></div></div>
     <form id="cash-open-form" class="cash-open-form"><label for="si">Base de apertura</label><div class="cash-money-input"><span>$</span><input id="si" type="number" min="0" step="1" value="0" inputmode="decimal" required></div><small class="mute">Efectivo disponible en la oficina: <strong>${oficina===null?'—':dinero(oficina)}</strong>. Tú decides con cuánto abrir.</small><button class="btn" id="ab">Abrir caja</button></form>
    </section>
    ${u?`<p class="cash-last">Último cierre: ${new Date(u.fecha_cierre).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})} · contado ${dinero(u.efectivo_contado??0)}${Number(u.diferencia||0)?' · diferencia '+dinero(u.diferencia):' · cuadrado'}</p>`:''}</section>`;
-  $('#cash-hist').onclick=historialVista;
+  $('#cash-hist').onclick=historialVista;$('#gs-closed').onclick=()=>gasto();
   $('#cash-open-form').onsubmit=async e=>{e.preventDefault();const b=$('#ab');if(b.disabled)return;const inicial=Number($('#si').value);if(!Number.isFinite(inicial)||inicial<0)return toast('La base debe ser un valor válido y no negativo.',true);if(oficina!==null&&inicial>oficina)return toast('La base ('+dinero(inicial)+') supera el efectivo disponible en la oficina ('+dinero(oficina)+'). Ajusta el saldo en Cuentas o baja la base.',true);b.disabled=true;const{error}=await sb.from('cajas').insert({negocio_id:nid,usuario_apertura:S.perfil.id,saldo_inicial:inicial});if(error){b.disabled=false;return toast(error.message,true)}toast('Caja abierta. La base salió del efectivo de la oficina.');caja()};
   return;
  }
@@ -76,7 +76,7 @@ async function caja(){
    <div class="cash-movement-toolbar"><label for="cash-filter">Mostrar<select id="cash-filter"><option value="todos">Todos los movimientos</option><option value="ingreso">Ingresos</option><option value="gasto">Gastos</option><option value="compra">Pagos a proveedores</option></select></label><span>Del más reciente al más antiguo</span></div>
    <div class="cash-movement-list" id="cash-movement-list">${htmlMovimientos(movimientos)}</div>
   </details>
-  <footer class="cash-actions"><div><strong>¿Terminaste el turno?</strong><small>Al cerrar, el efectivo contado entra a la cuenta Efectivo barbería.</small></div><div><button class="btn sec" id="gs">＋ Registrar gasto</button><button class="btn cash-close-button" id="ce">Realizar cierre de caja</button></div></footer>
+  <footer class="cash-actions"><div><strong>¿Terminaste el turno?</strong><small>Al cerrar, el efectivo contado entra a la cuenta Efectivo oficina.</small></div><div><button class="btn sec" id="gs">＋ Registrar gasto</button><button class="btn cash-close-button" id="ce">Realizar cierre de caja</button></div></footer>
  </section>`;
  $('#cash-hist').onclick=historialVista;
  saldoDigital().then(v=>{const e=$('#cash-saldo-digital');if(e)e.textContent=v===null?'—':dinero(v)});
@@ -90,7 +90,7 @@ async function caja(){
    <label for="ct">Efectivo contado físicamente</label><input id="ct" type="number" min="0" step="1" inputmode="decimal" placeholder="Escribe el valor contado" required>
    <div class="cash-close-difference" id="cash-difference"><span>Diferencia</span><strong>Ingresa el efectivo contado</strong></div>
    <label for="co">Observaciones del cierre <small>(opcional)</small></label><textarea id="co" rows="3" placeholder="Anota novedades, faltantes o sobrantes..."></textarea>
-   <div class="cash-close-hint">Al confirmar, <strong>lo contado entra a la cuenta Efectivo barbería</strong>. La base de apertura (${dinero(cj.saldo_inicial)}) ya había salido de esa cuenta.</div><div class="cash-close-hint">Si el efectivo contado no coincide con el esperado, la diferencia quedará registrada para consulta posterior.</div>
+   <div class="cash-close-hint">Al confirmar, <strong>lo contado entra a la cuenta Efectivo oficina</strong>. La base de apertura (${dinero(cj.saldo_inicial)}) ya había salido de esa cuenta.</div><div class="cash-close-hint">Si el efectivo contado no coincide con el esperado, la diferencia quedará registrada para consulta posterior.</div>
    <div class="acts"><button type="button" class="btn sec" id="cx">Volver</button><button class="btn" id="cash-confirm-close">Confirmar cierre</button></div></form>`;
   dlg.showModal();$('#cx').onclick=()=>dlg.close();
   const diferencia=()=>{const valor=$('#ct').value,box=$('#cash-difference');if(valor===''){box.innerHTML='<span>Diferencia</span><strong>Ingresa el efectivo contado</strong>';return}const n=Number(valor),d=n-esp;if(!Number.isFinite(n)||n<0){box.innerHTML='<span>Diferencia</span><strong>Valor no válido</strong>';return}box.innerHTML='<span>'+(d===0?'Caja cuadrada':d>0?'Sobrante':'Faltante')+'</span><strong class="'+(d===0?'balanced':d>0?'positive':'negative')+'">'+(d>0?'+':'')+dinero(d)+'</strong>'};
@@ -168,23 +168,31 @@ async function historialCaja(){
  });
  await consultar();
 }
-async function gasto(cj){
- const{data:cajaActiva,error:errorCaja}=await sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle();
- if(errorCaja)return toast(errorCaja.message,true);
- if(!cajaActiva?.id)return toast('Para registrar un gasto, primero abre la caja.',true);
- cj=cajaActiva;
- dlg.innerHTML=`<form id="df"><h2>Registrar gasto</h2><label for="g1">Categoría</label><select id="g1" name="categoria_gasto">${['OPERATIVO','PRODUCTOS','COMISIONES','SERVICIOS_PUBLICOS','ARRIENDO','NOMINA','OTRO'].map(o=>`<option value="${o}">${bonito(o)}</option>`).join('')}</select>
- <label for="g2">Descripción</label><input id="g2" name="descripcion" required><label for="g3">Valor</label><input id="g3" name="valor" type="number" min="1" inputmode="decimal" required>
- <label for="g4">Método de pago</label><select id="g4" name="metodo_pago">${METODOS}</select><label for="g5">Proveedor</label><input id="g5" name="proveedor">
- <div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Guardar gasto</button></div></form>`;
+async function gasto(){
+ const nid=S.perfil.negocio_id;
+ const [rCaja,rCuentas]=await Promise.all([
+  sb.from('cajas').select('id').eq('negocio_id',nid).eq('estado_caja','ABIERTA').maybeSingle(),
+  sb.from('cuentas').select('id,nombre,tipo').eq('negocio_id',nid).eq('estado','ACTIVO').in('tipo',['EFECTIVO','NEQUI'])
+ ]);
+ if(rCaja.error)return toast(rCaja.error.message,true);if(rCuentas.error)return toast(rCuentas.error.message,true);
+ const cuentas=rCuentas.data||[],oficina=cuentas.find(x=>x.tipo==='EFECTIVO'),nequi=cuentas.find(x=>x.tipo==='NEQUI'),caja=rCaja.data;
+ if(!oficina&&!nequi)return toast('No hay cuentas activas para registrar el gasto.',true);
+ const fuentes=(caja?'<option value="CAJA">Caja del turno</option>':'')+(oficina?'<option value="OFICINA">Efectivo oficina</option>':'')+(nequi?'<option value="NEQUI">Nequi</option>':'');
+ dlg.innerHTML='<form id="df"><h2>Registrar gasto</h2><label for="g1">Categoría</label><select id="g1" name="categoria_gasto">'+['OPERATIVO','PRODUCTOS','COMISIONES','SERVICIOS_PUBLICOS','ARRIENDO','NOMINA','OTRO'].map(o=>'<option value="'+o+'">'+bonito(o)+'</option>').join('')+'</select>'+
+  '<label for="g2">Descripción</label><input id="g2" name="descripcion" required><label for="g3">Valor</label><input id="g3" name="valor" type="number" min="1" inputmode="decimal" required>'+
+  '<label for="g6">¿De dónde sale el dinero?</label><select id="g6" required>'+fuentes+'</select><label for="g5">Proveedor</label><input id="g5" name="proveedor">'+
+  '<div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Guardar gasto</button></div></form>';
  dlg.showModal();$('#cx').onclick=()=>dlg.close();
  let guardando=false;
- $('#df').onsubmit=async e=>{e.preventDefault();if(guardando)return;guardando=true;const boton=e.target.querySelector('button[type="submit"],button:not([type])');if(boton)boton.disabled=true;const f=Object.fromEntries(new FormData(e.target)),valor=Number(f.valor);if(!Number.isFinite(valor)||valor<=0){guardando=false;if(boton)boton.disabled=false;return toast('El valor del gasto debe ser un número válido mayor que cero.',true)}
-  const{data:cajaActual,error:errorCajaActual}=await sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle();
-  if(errorCajaActual){guardando=false;if(boton)boton.disabled=false;return toast(errorCajaActual.message,true)}
-  if(!cajaActual?.id){guardando=false;if(boton)boton.disabled=false;return toast('La caja se cerró. Abre una caja para registrar el gasto.',true)}
-  const{error}=await sb.from('gastos').insert({...f,valor,proveedor:f.proveedor||null,negocio_id:S.perfil.negocio_id,usuario_registro:S.perfil.id,caja_id:cajaActual.id});
-  if(error){guardando=false;if(boton)boton.disabled=false;return toast(error.message,true)}dlg.close();toast('Gasto guardado');caja()};
+ $('#df').onsubmit=async e=>{
+  e.preventDefault();if(guardando)return;guardando=true;const boton=e.target.querySelector('button[type="submit"],button:not([type])');if(boton)boton.disabled=true;
+  const f=Object.fromEntries(new FormData(e.target)),valor=Number(f.valor),fuente=$('#g6').value;
+  if(!Number.isFinite(valor)||valor<=0){guardando=false;if(boton)boton.disabled=false;return toast('El valor del gasto debe ser mayor que cero.',true)}
+  const origen=fuente==='OFICINA'?oficina:fuente==='NEQUI'?nequi:null;
+  const {error}=await sb.from('gastos').insert({...f,valor,metodo_pago:fuente==='NEQUI'?'TRANSFERENCIA':'EFECTIVO',proveedor:f.proveedor||null,negocio_id:nid,usuario_registro:S.perfil.id,caja_id:fuente==='CAJA'?caja.id:null,cuenta_id:origen?.id||null});
+  if(error){guardando=false;if(boton)boton.disabled=false;return toast(traducir(error.message),true)}
+  dlg.close();toast('Gasto registrado desde '+(fuente==='CAJA'?'Caja del turno':fuente==='OFICINA'?'Efectivo oficina':'Nequi'));caja();
+ };
 }
 function fechaLiquidacion(){
  const z=S.negocio?.zona_horaria||'America/Bogota';
@@ -247,75 +255,63 @@ async function comisiones(){
 }
 async function saldoDigital(){const{data,error}=await sb.rpc('saldo_cuentas_digitales');return error||data===null||data===undefined?null:Number(data)}
 async function efectivoDisponible(){const{data,error}=await sb.rpc('efectivo_en_caja');return error||data===null||data===undefined?null:Number(data)}
+async function saldoOficina(){const{data,error}=await sb.rpc('efectivo_oficina');return error||data===null||data===undefined?null:Number(data)}
 function prepararLiquidacion(id,p,cajaAbierta){
- let efectivoCaja=null,saldoNequi=null;
+ let efectivoCaja=null,saldoOficinaActual=null,saldoNequi=null,saldosCargados=false;
  const anticipoDisponible=p.anticipos,neto=Math.max(0,p.t-anticipoDisponible);
  const filas=p.L.slice().sort((a,b)=>new Date(a.ventas.fecha_hora)-new Date(b.ventas.fecha_hora)).map(x=>'<div class="liquidation-detail-row"><span><strong>'+esc(x.descripcion||'Servicio')+'</strong><small>'+new Date(x.ventas.fecha_hora).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+' · '+(x.porcentaje_comision_aplicado||0)+'% · '+Number(x.cantidad||1)+' unidad(es)</small></span><strong>'+dinero(x.comision_generada)+'</strong></div>').join('');
- dlg.innerHTML='<form id="liq-form" class="liquidation-form"><header><span class="liquidation-eyebrow">CIERRE DIARIO</span><h2>Liquidar a '+esc(p.n)+'</h2><p>Revisa los servicios cobrados antes de confirmar.</p></header>'+
-  '<div class="liquidation-breakdown">'+filas+'</div>'+
-  '<div id="liq-transf"></div>'+
-  '<label>Fecha de liquidación<input type="date" id="liq-fecha" value="'+fechaLiquidacion()+'" required></label>'+
-  '<div class="liquidation-summary-line"><span>Comisiones generadas</span><strong>'+dinero(p.t)+'</strong></div>'+
-  '<div class="liquidation-summary-line"><span>Anticipos disponibles para aplicar</span><strong class="liquidation-deduction">-'+dinero(anticipoDisponible)+'</strong></div>'+
-  '<label>Descuento adicional<input type="number" id="liq-descuento" min="0" max="'+p.t+'" step="0.01" value="0" inputmode="decimal"></label>'+
-  '<label>Motivo del descuento<input id="liq-motivo" maxlength="180" placeholder="Ej. Herramienta perdida, ajuste acordado"></label>'+
+ dlg.innerHTML='<form id="liq-form" class="liquidation-form"><header><span class="liquidation-eyebrow">CIERRE DIARIO</span><h2>Liquidar a '+esc(p.n)+'</h2><p>Selecciona de qué fuente sale cada parte del pago.</p></header>'+
+  '<div class="liquidation-breakdown">'+filas+'</div><div id="liq-transf"></div><label>Fecha de liquidación<input type="date" id="liq-fecha" value="'+fechaLiquidacion()+'" required></label>'+
+  '<div class="liquidation-summary-line"><span>Comisiones generadas</span><strong>'+dinero(p.t)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos disponibles</span><strong class="liquidation-deduction">−'+dinero(anticipoDisponible)+'</strong></div>'+
+  '<label>Descuento adicional<input type="number" id="liq-descuento" min="0" max="'+p.t+'" step="0.01" value="0"></label><label>Motivo del descuento<input id="liq-motivo" maxlength="180"></label>'+
   '<div class="liquidation-net"><span>Neto después de descuentos y anticipos</span><strong id="liq-neto">'+dinero(neto)+'</strong></div>'+
-  '<label>Dinero que se entrega hoy<input type="number" id="liq-pago" min="0" step="0.01" value="'+(cajaAbierta?neto:0)+'" inputmode="decimal"></label>'+
-  '<label>Método de pago<select id="liq-metodo">'+METODOS+'</select></label>'+
-  '<label>Observaciones<textarea id="liq-observaciones" rows="2" placeholder="Observaciones de la liquidación"></textarea></label>'+
-  '<div id="liq-dividir-box" class="liquidation-split" hidden><label class="liquidation-check"><input type="checkbox" id="liq-dividir" checked><span><strong>Pagar una parte en efectivo y el resto por transferencia</strong><small id="liq-dividir-txt"></small></span></label></div>'+
-  '<p class="liquidation-hint" id="liq-efectivo"></p><p class="liquidation-hint" id="liq-digital"></p><p class="liquidation-hint" id="liq-saldo"></p>'+
-  '<div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
+  '<label>Pago desde Caja del turno<input type="number" id="liq-caja" min="0" step="1" value="0" '+(cajaAbierta?'':'disabled')+'></label><small class="liquidation-hint" id="liq-caja-disp">'+(cajaAbierta?'Consultando efectivo en caja…':'No hay caja abierta')+'</small>'+
+  '<label>Pago desde Efectivo oficina<input type="number" id="liq-oficina" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-oficina-disp">Consultando saldo de oficina…</small>'+
+  '<label>Pago desde Nequi<input type="number" id="liq-nequi" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-nequi-disp">Consultando saldo de Nequi…</small>'+
+  '<label>Observaciones<textarea id="liq-observaciones" rows="2"></textarea></label><p class="liquidation-hint" id="liq-saldo"></p><div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
  dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();transferenciasLiquidacion(p);
- if(cajaAbierta){efectivoDisponible().then(v=>{efectivoCaja=v;if(!dlg.open)return;const h=$('#liq-efectivo');if(h)h.textContent=v===null?'':'Efectivo disponible en caja: '+dinero(v)+'.';calc()});saldoDigital().then(v=>{saldoNequi=v;if(!dlg.open)return;const h=$('#liq-digital');if(h&&v!==null)h.textContent='Saldo en la cuenta de transferencias (según el sistema): '+dinero(v)+'.';calc()})}
+ Promise.all([cajaAbierta?efectivoDisponible():Promise.resolve(0),saldoOficina(),saldoDigital()]).then(([c,o,n])=>{
+  if(!dlg.open)return;
+  if(c===null||o===null||n===null){$('#liq-caja-disp').textContent='No fue posible consultar una o más fuentes. No se habilitará el pago hasta verificar los saldos.';$('#liq-oficina-disp').textContent='Verifica la conexión y vuelve a abrir la liquidación.';$('#liq-nequi-disp').textContent='';return}
+  efectivoCaja=c;saldoOficinaActual=o;saldoNequi=n;
+  $('#liq-caja-disp').textContent='Disponible: '+dinero(efectivoCaja);$('#liq-oficina-disp').textContent='Disponible: '+dinero(saldoOficinaActual);$('#liq-nequi-disp').textContent='Disponible: '+dinero(saldoNequi);saldosCargados=true;calc();
+ }).catch(()=>{});
  const calc=()=>{
-  const descuento=Number($('#liq-descuento').value)||0,pago=Number($('#liq-pago').value)||0;
-  const anticipoAplicado=Math.min(anticipoDisponible,Math.max(0,p.t-descuento)),total=Math.max(0,p.t-descuento-anticipoAplicado),saldo=Math.max(0,total-pago);
-  $('#liq-neto').textContent=dinero(total);
-  $('#liq-saldo').textContent='Saldo que quedará pendiente: '+dinero(saldo);
-  // Pago dividido: si se paga en efectivo más de lo que hay en caja, se ofrece pagar el resto por transferencia.
-  const esEfectivo=$('#liq-metodo').value==='EFECTIVO',excede=cajaAbierta&&esEfectivo&&efectivoCaja!==null&&pago>efectivoCaja,caja=$('#liq-dividir-box');
-  caja.hidden=!excede;
-  const dividir=excede&&$('#liq-dividir').checked,enEfectivo=dividir?efectivoCaja:pago,porTransf=dividir?pago-efectivoCaja:0;
-  if(excede)$('#liq-dividir-txt').textContent='En caja solo hay '+dinero(efectivoCaja)+'. Se pagan '+dinero(efectivoCaja)+' en efectivo y '+dinero(pago-efectivoCaja)+' por transferencia.';
-  return{descuento,pago,total,saldo,excede,dividir,enEfectivo,porTransf};
+  const descuento=Number($('#liq-descuento').value)||0,pc=Number($('#liq-caja').value)||0,po=Number($('#liq-oficina').value)||0,pn=Number($('#liq-nequi').value)||0;
+  const aplicado=Math.min(anticipoDisponible,Math.max(0,p.t-descuento)),total=Math.max(0,p.t-descuento-aplicado),pagado=pc+po+pn,saldo=Math.max(0,total-pagado);
+  $('#liq-neto').textContent=dinero(total);$('#liq-saldo').textContent='Pago total: '+dinero(pagado)+' · Saldo pendiente: '+dinero(saldo);
+  return{descuento,pc,po,pn,total,pagado,saldo};
  };
- $('#liq-descuento').oninput=calc;$('#liq-pago').oninput=calc;$('#liq-metodo').onchange=calc;$('#liq-dividir').onchange=calc;calc();
+ ['liq-descuento','liq-caja','liq-oficina','liq-nequi'].forEach(id=>$('#'+id).oninput=calc);calc();
  $('#liq-form').onsubmit=async e=>{
-  e.preventDefault();const b=$('#liq-guardar');if(b.disabled)return;
-  const c=calc(),motivo=$('#liq-motivo').value.trim();
+  e.preventDefault();const b=$('#liq-guardar');if(b.disabled)return;const x=calc(),motivo=$('#liq-motivo').value.trim();
+  if(!saldosCargados)return toast('Espera a que se consulten los saldos disponibles.',true);
   if(!$('#liq-fecha').value)return toast('Selecciona la fecha de liquidación.',true);
-  if(!Number.isFinite(c.descuento)||c.descuento<0||c.descuento>p.t)return toast('El descuento supera el valor disponible.',true);
-  if(c.descuento>0&&motivo.length<3)return toast('Indica el motivo del descuento.',true);
-  if(!Number.isFinite(c.pago)||c.pago<0||c.pago>c.total)return toast('El pago de hoy no puede superar el neto.',true);
-  if(c.pago>0&&!cajaAbierta)return toast('Abre Caja para registrar el pago. También puedes dejar el pago en cero y liquidar el saldo después.',true);
-  if(c.pago>0&&$('#liq-metodo').value==='EFECTIVO'){const ef=await efectivoDisponible();if(ef!==null&&c.pago>ef){if(!c.dividir)return toast('No hay suficiente efectivo en caja. Disponible: '+dinero(ef)+'. Marca "Pagar el resto por transferencia" o baja el valor.',true);c.enEfectivo=ef;c.porTransf=c.pago-ef}}
-  const transf=c.porTransf+(['TRANSFERENCIA','NEQUI','DAVIPLATA','TARJETA'].includes($('#liq-metodo').value)?c.pago:0);
-  if(transf>0){const sd=await saldoDigital();if(sd!==null&&transf>sd&&!confirm('Por transferencia saldrán '+dinero(transf)+' pero el saldo registrado en la cuenta es '+dinero(sd)+'. Verifica que tu cuenta tenga fondos antes de transferir. ¿Continuar con la liquidación?'))return}
-  b.disabled=true;
-  const descuentos=c.descuento>0?[{valor:c.descuento,motivo}]:[];
-  const{data,error}=await sb.rpc('liquidar_barbero',{p_barbero_id:id,p_fecha:$('#liq-fecha').value,p_descuentos:descuentos,p_pago_inicial:c.enEfectivo,p_metodo_pago:$('#liq-metodo').value,p_pago_transferencia:c.porTransf,p_observaciones:$('#liq-observaciones').value.trim()||null});
+  if(!Number.isFinite(x.descuento)||x.descuento<0||x.descuento>p.t)return toast('El descuento supera el valor disponible.',true);
+  if(x.descuento>0&&motivo.length<3)return toast('Indica el motivo del descuento.',true);
+  if([x.pc,x.po,x.pn].some(v=>!Number.isFinite(v)||v<0)||x.pagado>x.total)return toast('Los pagos no pueden ser negativos ni superar el neto.',true);
+  if(x.pc>0&&!cajaAbierta)return toast('No hay caja abierta para usar efectivo del cajón.',true);
+  if(x.pc>Number(efectivoCaja??0)||x.po>Number(saldoOficinaActual??0)||x.pn>Number(saldoNequi??0))return toast('Una de las fuentes no tiene saldo suficiente. Revisa los disponibles.',true);
+  b.disabled=true;const descuentos=x.descuento>0?[{valor:x.descuento,motivo}]:[];
+  const{data,error}=await sb.rpc('liquidar_barbero_con_fuentes',{p_barbero_id:id,p_fecha:$('#liq-fecha').value,p_descuentos:descuentos,p_pago_caja:x.pc,p_pago_oficina:x.po,p_pago_nequi:x.pn,p_observaciones:$('#liq-observaciones')?.value?.trim()||null});
   if(error){b.disabled=false;return toast(traducir(error.message),true)}
   dlg.close();toast('Liquidación registrada. Saldo pendiente: '+dinero(Number(data?.saldo_pendiente||0)));comisiones();
  };
 }
 async function registrarAnticipo(barberos){
- dlg.innerHTML='<form id="anticipo-form" class="liquidation-form"><header><span class="liquidation-eyebrow">ADELANTO DE DINERO</span><h2>Registrar anticipo</h2><p>El valor se registra como egreso de Caja y se descontará de próximas liquidaciones.</p></header>'+
+ const [rc,ra]=await Promise.all([sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle(),sb.from('cuentas').select('id,tipo').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').in('tipo',['EFECTIVO','NEQUI'])]);
+ if(rc.error)return toast(rc.error.message,true);if(ra.error)return toast(ra.error.message,true);
+ const fuentes=(rc.data?.id?'<option value="CAJA">Caja del turno</option>':'')+((ra.data||[]).some(x=>x.tipo==='EFECTIVO')?'<option value="OFICINA">Efectivo oficina</option>':'')+((ra.data||[]).some(x=>x.tipo==='NEQUI')?'<option value="NEQUI">Nequi</option>':'');
+ dlg.innerHTML='<form id="anticipo-form" class="liquidation-form"><header><span class="liquidation-eyebrow">ADELANTO DE DINERO</span><h2>Registrar anticipo</h2><p>Selecciona la fuente. El anticipo se descontará de próximas liquidaciones.</p></header>'+
   '<label>Barbero<select id="ant-barbero" required>'+barberos.map(b=>'<option value="'+b.id+'">'+esc(b.nombre)+'</option>').join('')+'</select></label>'+
-  '<label>Valor del anticipo<input id="ant-valor" type="number" min="1" step="0.01" inputmode="decimal" required></label>'+
-  '<label>Método de entrega<select id="ant-metodo">'+METODOS+'</select></label>'+
+  '<label>Valor del anticipo<input id="ant-valor" type="number" min="1" step="1" required></label><label>Fuente del dinero<select id="ant-fuente" required>'+fuentes+'</select></label>'+
   '<label>Motivo<input id="ant-motivo" maxlength="180" placeholder="Ej. Anticipo de la semana" required></label>'+
   '<div class="acts"><button type="button" class="btn sec" id="ant-cerrar">Cancelar</button><button class="btn" id="ant-guardar">Registrar anticipo</button></div></form>';
  dlg.showModal();$('#ant-cerrar').onclick=()=>dlg.close();
- $('#anticipo-form').onsubmit=async e=>{
-  e.preventDefault();const b=$('#ant-guardar');if(b.disabled)return;
-  const valor=Number($('#ant-valor').value),motivo=$('#ant-motivo').value.trim();
-  if(!(valor>0)||motivo.length<3)return toast('Revisa el valor y el motivo del anticipo.',true);
-  if($('#ant-metodo').value==='EFECTIVO'){const ef=await efectivoDisponible();if(ef===null)return toast('Abre la caja antes de entregar un anticipo.',true);if(valor>ef)return toast('No hay suficiente efectivo en caja. Disponible: '+dinero(ef)+'.',true)}
-  b.disabled=true;
-  const{error}=await sb.rpc('registrar_anticipo_barbero',{p_barbero_id:$('#ant-barbero').value,p_valor:valor,p_motivo:motivo,p_metodo_pago:$('#ant-metodo').value});
-  if(error){b.disabled=false;return toast(traducir(error.message),true)}
-  dlg.close();toast('Anticipo registrado en Caja y en la cuenta del barbero.');comisiones();
+ $('#anticipo-form').onsubmit=async e=>{e.preventDefault();const b=$('#ant-guardar');if(b.disabled)return;const valor=Number($('#ant-valor').value),motivo=$('#ant-motivo').value.trim(),fuente=$('#ant-fuente').value;
+  if(!(valor>0)||motivo.length<3)return toast('Revisa el valor y el motivo del anticipo.',true);b.disabled=true;
+  const{error}=await sb.rpc('registrar_anticipo_barbero_fuente',{p_barbero_id:$('#ant-barbero').value,p_valor:valor,p_motivo:motivo,p_fuente:fuente});
+  if(error){b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Anticipo registrado desde '+fuente+'.');comisiones();
  };
 }
 async function historialLiquidaciones(){
@@ -337,11 +333,14 @@ async function historialLiquidaciones(){
 async function verLiquidacion(l){
  const{data:m,error}=await sb.from('movimientos_liquidacion_barbero').select('*').eq('negocio_id',S.perfil.negocio_id).eq('liquidacion_id',l.id).order('fecha_hora');
  if(error)return toast(error.message,true);
+ const[rc,ra]=await Promise.all([sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle(),sb.from('cuentas').select('tipo').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').in('tipo',['EFECTIVO','NEQUI'])]);
+ if(rc.error)return toast(rc.error.message,true);if(ra.error)return toast(ra.error.message,true);
+ const cuentas=ra.data||[],fuentes=(rc.data?'<option value="CAJA">Caja del turno</option>':'')+(cuentas.some(x=>x.tipo==='EFECTIVO')?'<option value="OFICINA">Efectivo oficina</option>':'')+(cuentas.some(x=>x.tipo==='NEQUI')?'<option value="NEQUI">Nequi</option>':'');
  const filas=(m||[]).map(x=>'<div class="liquidation-history-row"><span><strong>'+bonito(x.tipo_movimiento)+'</strong><small>'+esc(x.motivo||'')+' · '+new Date(x.fecha_hora).toLocaleDateString('es-CO')+'</small></span><strong>'+dinero(x.valor)+'</strong></div>').join('');
  dlg.innerHTML='<div class="liquidation-history"><header><span class="liquidation-eyebrow">DETALLE DE LIQUIDACIÓN</span><h2>'+esc(l.barberos?.nombre||'Barbero')+'</h2><p>'+l.fecha_liquidacion+' · '+bonito(l.estado_liquidacion)+'</p></header>'+
   '<div class="liquidation-summary-line"><span>Comisiones</span><strong>'+dinero(l.total_comisiones)+'</strong></div><div class="liquidation-summary-line"><span>Descuentos</span><strong class="liquidation-deduction">-'+dinero(l.total_descuentos)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos aplicados</span><strong class="liquidation-deduction">-'+dinero(l.total_anticipos)+'</strong></div><div class="liquidation-summary-line"><span>Neto</span><strong>'+dinero(l.total_neto)+'</strong></div><div class="liquidation-summary-line"><span>Pagado</span><strong>'+dinero(l.total_pagado)+'</strong></div><div class="liquidation-net"><span>Saldo pendiente</span><strong>'+dinero(l.saldo_pendiente)+'</strong></div>'+
   (filas?'<h3>Movimientos</h3>'+filas:'')+
-  (Number(l.saldo_pendiente)>0&&l.estado_liquidacion!=='ANULADA'?'<form id="abono-form"><label>Registrar abono<input id="abono-valor" type="number" min="0.01" max="'+Number(l.saldo_pendiente)+'" step="0.01" value="'+Number(l.saldo_pendiente)+'" required></label><label>Método<select id="abono-metodo">'+METODOS+'</select></label><label>Observación<input id="abono-motivo" value="Abono a liquidación"></label><button class="btn block" id="abono-guardar">Registrar abono</button></form>':'')+
+  (Number(l.saldo_pendiente)>0&&l.estado_liquidacion!=='ANULADA'?'<form id="abono-form"><label>Registrar abono<input id="abono-valor" type="number" min="0.01" max="'+Number(l.saldo_pendiente)+'" step="0.01" value="'+Number(l.saldo_pendiente)+'" required></label><label>Fuente<select id="abono-fuente">' + fuentes + '</select></label><label>Observación<input id="abono-motivo" value="Abono a liquidación"></label><button class="btn block" id="abono-guardar">Registrar abono</button></form>':'')+
   '<div class="acts"><button type="button" class="btn sec" id="ver-cerrar">Volver</button></div></div>';
  $('#ver-cerrar').onclick=()=>historialLiquidaciones();
  const form=$('#abono-form');if(form)form.onsubmit=async e=>{
@@ -349,9 +348,9 @@ async function verLiquidacion(l){
   const valor=Number($('#abono-valor').value);
   if(!(valor>0)||valor>Number(l.saldo_pendiente))return toast('El abono debe ser positivo y no superar el saldo.',true);
   b.disabled=true;
-  const{error}=await sb.rpc('registrar_abono_liquidacion_barbero',{p_liquidacion_id:l.id,p_valor:valor,p_metodo_pago:$('#abono-metodo').value,p_motivo:$('#abono-motivo').value.trim()});
+  const{error}=await sb.rpc('registrar_abono_liquidacion_barbero_fuente',{p_liquidacion_id:l.id,p_valor:valor,p_fuente:$('#abono-fuente').value,p_motivo:$('#abono-motivo').value.trim()});
   if(error){b.disabled=false;return toast(traducir(error.message),true)}
-  toast('Abono registrado en Caja');historialLiquidaciones();
+  toast('Abono registrado desde la fuente seleccionada.');historialLiquidaciones();
  };
 }
 
