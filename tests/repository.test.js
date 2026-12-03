@@ -986,6 +986,17 @@ test('liquidación parcial: pagos desde fuentes financieras identificadas', () =
 });
 
 
+test('recepción de pedidos permite pagar desde Caja, oficina o Nequi', () => {
+  const pedidos = readFileSync(resolve(root, 'src/modules/pedidos.js'), 'utf8');
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203060000_pedidos_proveedores_fuente.sql'), 'utf8');
+  assert.match(pedidos, /sr-source/);
+  assert.match(pedidos, /Efectivo oficina/);
+  assert.match(pedidos, /Nequi/);
+  assert.match(pedidos, /p_caja_id:fuente==='CAJA'\?caja\.id:null/);
+  assert.match(sql, /Solo se exige caja cuando el pago sale físicamente del cajón/);
+  assert.match(sql, /registrar_compra_inventario/);
+});
+
 test('libro financiero: cada egreso identifica su cuenta y los traslados no son gastos', () => {
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261203040000_libro_movimientos_financieros.sql'), 'utf8');
   const fuentes = readFileSync(resolve(root, 'supabase/migrations/20261203050000_liquidaciones_por_fuente.sql'), 'utf8');
