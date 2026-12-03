@@ -8,12 +8,14 @@ export function crearModuloCuentas(deps) {
  function movimientos(c,pagos,gastos,compras,unica,cajas,traslados=[]){
   const d=c.fecha_saldo_inicial?new Date(desde(c.fecha_saldo_inicial)):null,despues=t=>!d||new Date(t)>=d;
   const ef=c.tipo==='EFECTIVO';
-  if(ef){const K=(cajas||[]).filter(k=>despues(k.fecha_apertura)),ingresos=suma(K.filter(k=>k.estado_caja==='CERRADA'),'efectivo_contado'),salidas=suma(K,'saldo_inicial');return{ingresos,salidas,saldo:Number(c.saldo_inicial||0)+ingresos-salidas}}
-  const ing=pagos.filter(p=>despues(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&(!ef&&p.cuenta_id===c.id));
+  const ing=ef?[]:pagos.filter(p=>despues(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&p.cuenta_id===c.id);
   const sal=[...gastos.filter(g=>despues(g.fecha_hora)&&g.cuenta_id===c.id).map(g=>Number(g.valor)),...compras.filter(p=>despues(p.fecha_pago)&&p.cuenta_id===c.id).map(p=>Number(p.valor_pago))];
-  const ts=traslados.filter(t=>despues(t.fecha_hora)),ti=ts.filter(t=>t.cuenta_destino_id===c.id).reduce((s,t)=>s+Number(t.valor||0),0),to=ts.filter(t=>t.cuenta_origen_id===c.id).reduce((s,t)=>s+Number(t.valor||0),0);
-  const ingresos=(ef?suma((cajas||[]).filter(k=>despues(k.fecha_apertura)&&k.estado_caja==='CERRADA'),'efectivo_contado'):suma(ing,'valor_pago'))+ti;
-  const salidas=(ef?suma((cajas||[]).filter(k=>despues(k.fecha_apertura)),'saldo_inicial'):0)+sal.reduce((s,v)=>s+v,0)+to;
+  const ts=traslados.filter(t=>despues(t.fecha_hora));
+  const ti=ts.filter(t=>t.cuenta_destino_id===c.id).reduce((s,t)=>s+Number(t.valor||0),0);
+  const to=ts.filter(t=>t.cuenta_origen_id===c.id).reduce((s,t)=>s+Number(t.valor||0),0);
+  const K=ef?(cajas||[]).filter(k=>despues(k.fecha_apertura)):[];
+  const ingresos=(ef?suma(K.filter(k=>k.estado_caja==='CERRADA'),'efectivo_contado'):suma(ing,'valor_pago'))+ti;
+  const salidas=(ef?suma(K,'saldo_inicial'):0)+sal.reduce((s,v)=>s+v,0)+to;
   return{ingresos,salidas,saldo:Number(c.saldo_inicial||0)+ingresos-salidas};
  }
  const ICO={EFECTIVO:'$',NEQUI:'N',BANCO:'B',OTRA:'◎'};
