@@ -615,6 +615,8 @@ test('ventas requieren caja abierta y egresos permiten elegir fuente con validac
   assert.match(finanzas, /¿De dónde sale el dinero\?/);
   assert.match(finanzas, /No hay caja abierta para usar efectivo del cajón/);
   assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
+  assert.match(finanzas, /abono-fuente/);
+  assert.doesNotMatch(finanzas, /abono-metodo/);
   assert.match(finanzas, /registrar_anticipo_barbero_fuente/);
   for (const table of ['ventas', 'pagos', 'compras_inventario', 'gastos', 'pagos_compras_inventario']) {
     assert.match(sql, new RegExp('ON public\\.' + table));
@@ -1025,5 +1027,6 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(finanzas, /registrar_anticipo_barbero_fuente/);
   assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
   assert.match(ventas, /Transferencia · Nequi/);
+  assert.doesNotMatch(ventas, /DAVIPLATA|TARJETA/);
   assert.match(catalogos, /cuentas:\{t:'Cuentas de recaudo',uno:'cuenta',w:\[\]/);
 });
