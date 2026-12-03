@@ -25,7 +25,7 @@ export function crearModuloCuentas(deps) {
   main.innerHTML='<section class="ct"><p class="mute">Cargando cuentas…</p></section>';
   const[rc,rp,rg,rk,rt,rj,rrc]=await Promise.all([
    sb.from('cuentas').select('*').eq('negocio_id',nid).eq('estado','ACTIVO').order('nombre'),
-   sb.from('pagos').select('valor_pago,metodo_pago,cuenta_id,fecha_hora,ventas(estado_venta)').eq('negocio_id',nid).eq('estado_pago','REGISTRADO'),
+   sb.from('pagos').select('valor_pago,metodo_pago,cuenta_id,fecha_hora,ventas(estado_venta,conservar_ingreso_anulacion)').eq('negocio_id',nid).eq('estado_pago','REGISTRADO'),
    sb.from('gastos').select('valor,metodo_pago,fecha_hora,cuenta_id,caja_id').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO'),
    sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago,cuenta_id,caja_id').eq('negocio_id',nid),
    sb.from('traslados_cuentas').select('cuenta_origen_id,cuenta_destino_id,valor,fecha_hora,motivo').eq('negocio_id',nid),
