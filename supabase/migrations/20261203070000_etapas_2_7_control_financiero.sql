@@ -548,3 +548,116 @@ REVOKE ALL ON FUNCTION public.registrar_abono_venta_transaccional(uuid,numeric,t
 GRANT EXECUTE ON FUNCTION public.registrar_abono_venta_transaccional(uuid,numeric,text,uuid) TO authenticated;
 
 
+
+
+-- Una anulación revierte inventario, no borra el dinero recibido.
+-- Si hubo devolución de dinero, se registra por separado como egreso desde su fuente real.
+CREATE OR REPLACE FUNCTION public.efectivo_en_caja()
+ RETURNS numeric
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE v_neg uuid := public.mi_negocio(); c record; v numeric;
+BEGIN
+  IF auth.uid() IS NULL OR v_neg IS NULL THEN RETURN NULL; END IF;
+  SELECT id,saldo_inicial,fecha_apertura INTO c FROM public.cajas
+   WHERE negocio_id=v_neg AND estado_caja='ABIERTA' ORDER BY fecha_apertura DESC LIMIT 1;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  v := c.saldo_inicial
+    + COALESCE((SELECT sum(p.valor_pago) FROM public.pagos p JOIN public.ventas v2 ON v2.id=p.venta_id
+        WHERE p.negocio_id=v_neg AND p.estado_pago='REGISTRADO' AND p.metodo_pago='EFECTIVO'
+          AND p.fecha_hora>=c.fecha_apertura),0)
+    - COALESCE((SELECT sum(g.valor) FROM public.gastos g
+        WHERE g.negocio_id=v_neg AND g.caja_id=c.id AND g.estado_gasto='REGISTRADO' AND g.metodo_pago='EFECTIVO'),0)
+    - COALESCE((SELECT sum(pc.valor_pago) FROM public.pagos_compras_inventario pc
+        WHERE pc.negocio_id=v_neg AND pc.caja_id=c.id AND pc.metodo_pago='EFECTIVO'),0);
+  RETURN v;
+END $function$
+;
+
+CREATE OR REPLACE FUNCTION public.saldo_cuenta_financiera(p_cuenta_id uuid)
+ RETURNS numeric
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_negocio uuid := public.mi_negocio();
+  v_cuenta public.cuentas%ROWTYPE;
+  v_desde timestamptz;
+  v_saldo_base numeric(14,2);
+  v_saldo numeric(14,2);
+  v_fecha_corte timestamptz;
+  v_saldo_verificado numeric(14,2);
+BEGIN
+  IF auth.uid() IS NULL OR v_negocio IS NULL OR COALESCE(public.mi_rol(),'') NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
+    RAISE EXCEPTION 'No tienes permisos para consultar saldos financieros.';
+  END IF;
+  SELECT * INTO v_cuenta FROM public.cuentas
+   WHERE id=p_cuenta_id AND negocio_id=v_negocio AND estado='ACTIVO';
+  IF NOT FOUND THEN RAISE EXCEPTION 'La cuenta no existe o está inactiva.'; END IF;
+
+  SELECT fecha_corte,saldo_verificado INTO v_fecha_corte,v_saldo_verificado
+  FROM public.conciliaciones_cuentas
+  WHERE negocio_id=v_negocio AND cuenta_id=v_cuenta.id
+  ORDER BY fecha_corte DESC,creado_en DESC LIMIT 1;
+  IF FOUND THEN
+    v_desde := v_fecha_corte;
+    v_saldo_base := v_saldo_verificado;
+  ELSE
+    v_desde := CASE WHEN v_cuenta.fecha_saldo_inicial IS NULL THEN '-infinity'::timestamptz
+      ELSE (v_cuenta.fecha_saldo_inicial::timestamp AT TIME ZONE 'America/Bogota') END;
+    v_saldo_base := COALESCE(v_cuenta.saldo_inicial,0);
+  END IF;
+
+  -- Los egresos sin fuente posteriores al último corte impiden usar Nequi como saldo disponible.
+  IF v_cuenta.tipo='NEQUI' AND EXISTS (
+    SELECT 1 FROM public.gastos g
+     WHERE g.negocio_id=v_negocio AND g.cuenta_id IS NULL
+       AND (g.metodo_pago<>'EFECTIVO' OR g.caja_id IS NULL)
+       AND g.estado_gasto='REGISTRADO' AND g.fecha_hora>=v_desde
+    UNION ALL
+    SELECT 1 FROM public.pagos_compras_inventario pc
+     WHERE pc.negocio_id=v_negocio AND pc.cuenta_id IS NULL
+       AND (pc.metodo_pago<>'EFECTIVO' OR pc.caja_id IS NULL)
+       AND pc.fecha_pago>=v_desde
+  ) THEN
+    RETURN 0;
+  END IF;
+
+  IF v_cuenta.tipo='EFECTIVO' THEN
+    v_saldo := v_saldo_base
+      + COALESCE((SELECT sum(CASE WHEN k.estado_caja='CERRADA'
+          THEN COALESCE(k.efectivo_contado,0) ELSE 0 END - k.saldo_inicial)
+          FROM public.cajas k
+          WHERE k.negocio_id=v_negocio AND k.fecha_apertura>=v_desde),0)
+      - COALESCE((SELECT sum(g.valor) FROM public.gastos g
+          WHERE g.negocio_id=v_negocio AND g.cuenta_id=v_cuenta.id
+            AND g.caja_id IS NULL AND g.estado_gasto='REGISTRADO' AND g.fecha_hora>=v_desde),0)
+      - COALESCE((SELECT sum(pc.valor_pago) FROM public.pagos_compras_inventario pc
+          WHERE pc.negocio_id=v_negocio AND pc.cuenta_id=v_cuenta.id
+            AND pc.caja_id IS NULL AND pc.fecha_pago>=v_desde),0);
+  ELSE
+    v_saldo := v_saldo_base
+      + COALESCE((SELECT sum(p.valor_pago) FROM public.pagos p
+          JOIN public.ventas v ON v.id=p.venta_id AND v.negocio_id=p.negocio_id
+          WHERE p.negocio_id=v_negocio AND p.estado_pago='REGISTRADO'
+            AND p.cuenta_id=v_cuenta.id AND p.fecha_hora>=v_desde),0)
+      - COALESCE((SELECT sum(g.valor) FROM public.gastos g
+          WHERE g.negocio_id=v_negocio AND g.cuenta_id=v_cuenta.id
+            AND g.estado_gasto='REGISTRADO' AND g.fecha_hora>=v_desde),0)
+      - COALESCE((SELECT sum(pc.valor_pago) FROM public.pagos_compras_inventario pc
+          WHERE pc.negocio_id=v_negocio AND pc.cuenta_id=v_cuenta.id
+            AND pc.fecha_pago>=v_desde),0);
+  END IF;
+
+  v_saldo := v_saldo
+    + COALESCE((SELECT sum(t.valor) FROM public.traslados_cuentas t
+        WHERE t.negocio_id=v_negocio AND t.cuenta_destino_id=v_cuenta.id AND t.fecha_hora>=v_desde),0)
+    - COALESCE((SELECT sum(t.valor) FROM public.traslados_cuentas t
+        WHERE t.negocio_id=v_negocio AND t.cuenta_origen_id=v_cuenta.id AND t.fecha_hora>=v_desde),0);
+  RETURN v_saldo;
+END;
+$function$
+;
