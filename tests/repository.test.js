@@ -1072,3 +1072,15 @@ test('ventas y abonos se registran con RPC y solo admiten efectivo o Nequi', () 
   assert.match(sql, /'EFECTIVO','TRANSFERENCIA','NEQUI'/);
   assert.match(sql, /DROP TRIGGER IF EXISTS trg_exigir_caja_venta ON public\.ventas/);
 });
+
+
+test('las anulaciones no borran los cobros del saldo financiero; el reembolso se registra aparte', () => {
+  const cuentas = readFileSync(resolve(root, 'src/modules/cuentas.js'), 'utf8');
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.doesNotMatch(cuentas, /estado_venta!=='ANULADA'/);
+  assert.doesNotMatch(finanzas, /estado_venta!=='ANULADA'/);
+  assert.match(sql, /Una anulación revierte inventario, no borra el dinero recibido/);
+  assert.doesNotMatch(sql, /v2\\.estado_venta<>'ANULADA'/);
+  assert.doesNotMatch(sql, /v\\.estado_venta<>'ANULADA' AND p\\.cuenta_id/);
+});
