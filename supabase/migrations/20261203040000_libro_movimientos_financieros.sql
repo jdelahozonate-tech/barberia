@@ -68,7 +68,6 @@ DECLARE
   v_saldo numeric(14,2);
   v_fecha_corte timestamptz;
   v_saldo_verificado numeric(14,2);
-  v_conciliada boolean := false;
 BEGIN
   IF auth.uid() IS NULL OR v_negocio IS NULL OR COALESCE(public.mi_rol(),'') NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
     RAISE EXCEPTION 'No tienes permisos para consultar saldos financieros.';
@@ -82,7 +81,6 @@ BEGIN
   WHERE negocio_id=v_negocio AND cuenta_id=v_cuenta.id
   ORDER BY fecha_corte DESC,creado_en DESC LIMIT 1;
   IF FOUND THEN
-    v_conciliada := true;
     v_desde := v_fecha_corte;
     v_saldo_base := v_saldo_verificado;
   ELSE
@@ -91,7 +89,7 @@ BEGIN
     v_saldo_base := COALESCE(v_cuenta.saldo_inicial,0);
   END IF;
 
-  -- Sin corte verificado, los egresos históricos sin fuente impiden usar Nequi como saldo disponible.
+  -- Los egresos sin fuente posteriores al último corte impiden usar Nequi como saldo disponible.
   IF v_cuenta.tipo='NEQUI' AND EXISTS (
     SELECT 1 FROM public.gastos g
      WHERE g.negocio_id=v_negocio AND g.cuenta_id IS NULL
