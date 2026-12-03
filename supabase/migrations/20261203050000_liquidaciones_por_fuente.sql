@@ -38,7 +38,7 @@ BEGIN
   END IF;
 
   -- Reutiliza el cálculo y la creación transaccional ya existente, sin registrar abonos todavía.
-  v_base := public.liquidar_barbero(p_barbero_id,p_fecha,COALESCE(p_descuentos,'[]'::jsonb),0,'EFECTIVO',p_observaciones,0);
+  v_base := public.liquidar_barbero(p_barbero_id,p_fecha,COALESCE(p_descuentos,'[]'::jsonb),0,'EFECTIVO',0,p_observaciones);
   v_liquidacion := (v_base->>'liquidacion_id')::uuid;
   v_total := COALESCE((v_base->>'total_neto')::numeric,0);
   IF v_pagado>v_total THEN RAISE EXCEPTION 'El pago supera el neto de la liquidación (%).',v_total; END IF;
