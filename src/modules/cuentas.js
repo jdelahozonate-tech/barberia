@@ -5,13 +5,15 @@ export function crearModuloCuentas(deps) {
  const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const desde=f=>f?new Date(f+'T00:00:00-05:00').toISOString():null;
  const suma=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);
- function movimientos(c,pagos,gastos,compras,unica,cajas){
+ function movimientos(c,pagos,gastos,compras,unica,cajas,traslados=[]){
   const d=c.fecha_saldo_inicial?new Date(desde(c.fecha_saldo_inicial)):null,despues=t=>!d||new Date(t)>=d;
   const ef=c.tipo==='EFECTIVO';
   if(ef){const K=(cajas||[]).filter(k=>despues(k.fecha_apertura)),ingresos=suma(K.filter(k=>k.estado_caja==='CERRADA'),'efectivo_contado'),salidas=suma(K,'saldo_inicial');return{ingresos,salidas,saldo:Number(c.saldo_inicial||0)+ingresos-salidas}}
-  const ing=pagos.filter(p=>despues(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&(ef?p.metodo_pago==='EFECTIVO':p.cuenta_id===c.id));
-  const sal=ef||unica?[...gastos.filter(g=>despues(g.fecha_hora)&&(g.metodo_pago==='EFECTIVO')===ef).map(g=>Number(g.valor)),...compras.filter(p=>despues(p.fecha_pago)&&(p.metodo_pago==='EFECTIVO')===ef).map(p=>Number(p.valor_pago))]:[];
-  const ingresos=suma(ing,'valor_pago'),salidas=sal.reduce((s,v)=>s+v,0);
+  const ing=pagos.filter(p=>despues(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&(!ef&&p.cuenta_id===c.id));
+  const sal=[...gastos.filter(g=>despues(g.fecha_hora)&&g.cuenta_id===c.id).map(g=>Number(g.valor)),...compras.filter(p=>despues(p.fecha_pago)&&p.cuenta_id===c.id).map(p=>Number(p.valor_pago))];
+  const ts=traslados.filter(t=>despues(t.fecha_hora)),ti=ts.filter(t=>t.cuenta_destino_id===c.id).reduce((s,t)=>s+Number(t.valor||0),0),to=ts.filter(t=>t.cuenta_origen_id===c.id).reduce((s,t)=>s+Number(t.valor||0),0);
+  const ingresos=(ef?suma((cajas||[]).filter(k=>despues(k.fecha_apertura)&&k.estado_caja==='CERRADA'),'efectivo_contado'):suma(ing,'valor_pago'))+ti;
+  const salidas=(ef?suma((cajas||[]).filter(k=>despues(k.fecha_apertura)),'saldo_inicial'):0)+sal.reduce((s,v)=>s+v,0)+to;
   return{ingresos,salidas,saldo:Number(c.saldo_inicial||0)+ingresos-salidas};
  }
  const ICO={EFECTIVO:'$',NEQUI:'N',BANCO:'B',OTRA:'◎'};
@@ -19,18 +21,18 @@ export function crearModuloCuentas(deps) {
  async function cuentas(){
   const main=$('#main'),nid=S.perfil.negocio_id;
   main.innerHTML='<section class="ct"><p class="mute">Cargando cuentas…</p></section>';
-  const[rc,rp,rg,rk,rj]=await Promise.all([
+  const[rc,rp,rg,rk,rt,rj]=await Promise.all([
    sb.from('cuentas').select('*').eq('negocio_id',nid).order('nombre'),
    sb.from('pagos').select('valor_pago,metodo_pago,cuenta_id,fecha_hora,ventas(estado_venta)').eq('negocio_id',nid).eq('estado_pago','REGISTRADO'),
-   sb.from('gastos').select('valor,metodo_pago,fecha_hora').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO'),
-   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago').eq('negocio_id',nid),
+   sb.from('gastos').select('valor,metodo_pago,fecha_hora,cuenta_id,caja_id').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO'),
+   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago,cuenta_id,caja_id').eq('negocio_id',nid),
+   sb.from('traslados_cuentas').select('cuenta_origen_id,cuenta_destino_id,valor,fecha_hora').eq('negocio_id',nid),
    sb.from('cajas').select('id,fecha_apertura,fecha_cierre,saldo_inicial,efectivo_contado,estado_caja').eq('negocio_id',nid)]);
-  const fallo=[rc,rp,rg,rk,rj].find(r=>r.error);if(fallo)return toast('No fue posible cargar las cuentas: '+traducir(fallo.error.message),true);
-  const lista=rc.data||[],pagos=rp.data||[],gastos=rg.data||[],compras=rk.data||[],cajas=rj.data||[],abierta=cajas.find(k=>k.estado_caja==='ABIERTA');
+  const fallo=[rc,rp,rg,rk,rt,rj].find(r=>r.error);if(fallo)return toast('No fue posible cargar las cuentas: '+traducir(fallo.error.message),true);
+  const lista=(rc.data||[]).filter(x=>['EFECTIVO','NEQUI'].includes(x.tipo)),pagos=rp.data||[],gastos=rg.data||[],compras=rk.data||[],traslados=rt.data||[],cajas=rj.data||[],abierta=cajas.find(k=>k.estado_caja==='ABIERTA');
   let enCaja=null;if(abierta){const{data:ec}=await sb.rpc('efectivo_en_caja');enCaja=ec==null?null:Number(ec)}
   const orden=c=>({EFECTIVO:0,NEQUI:1}[c.tipo]??2);lista.sort((a,b)=>orden(a)-orden(b)||a.nombre.localeCompare(b.nombre));
-  const noEf=lista.filter(x=>x.tipo!=='EFECTIVO'&&x.estado==='ACTIVO'),unicaDe=c=>noEf.length===1&&noEf[0].id===c.id;
-  const M=Object.fromEntries(lista.map(c=>[c.id,movimientos(c,pagos,gastos,compras,unicaDe(c),cajas)]));
+  const M=Object.fromEntries(lista.map(c=>[c.id,movimientos(c,pagos,gastos,compras,false,cajas,traslados)]));
   const activas=lista.filter(c=>c.estado==='ACTIVO'),total=activas.reduce((t,c)=>t+M[c.id].saldo,0);
   const kpi=(t,v,cl)=>`<div class="ct-kpi"><small>${t}</small><strong${cl?` class="${cl}"`:''}>${dinero(v)}</strong></div>`;
   const tarjeta=c=>{const m=M[c.id],sin=!c.fecha_saldo_inicial,salidas=c.tipo==='EFECTIVO'||unicaDe(c);
