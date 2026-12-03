@@ -125,6 +125,28 @@ GRANT EXECUTE ON FUNCTION public.efectivo_oficina() TO authenticated, service_ro
 REVOKE ALL ON FUNCTION public.saldo_cuentas_digitales() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.saldo_cuentas_digitales() TO authenticated, service_role;
 
+-- Serializa la apertura de caja con retiros y egresos de Efectivo oficina.
+CREATE OR REPLACE FUNCTION public.validar_base_apertura_caja()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','pg_temp'
+AS $
+DECLARE
+  v_cuenta uuid;
+  v_disponible numeric;
+BEGIN
+  SELECT id INTO v_cuenta FROM public.cuentas
+   WHERE negocio_id=NEW.negocio_id AND tipo='EFECTIVO' AND estado='ACTIVO'
+   ORDER BY id LIMIT 1 FOR UPDATE;
+  IF v_cuenta IS NULL THEN RAISE EXCEPTION 'No existe Efectivo oficina activo.'; END IF;
+  v_disponible := public.saldo_cuenta_financiera(v_cuenta);
+  IF v_disponible IS NOT NULL AND NEW.saldo_inicial>v_disponible THEN
+    RAISE EXCEPTION 'La base de apertura (%) supera el efectivo disponible en Efectivo oficina (%).',NEW.saldo_inicial,v_disponible;
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.validar_base_apertura_caja() FROM PUBLIC, anon, authenticated;
+
 -- Los pagos de venta siguen exigiendo caja abierta, pero solo pueden entrar a Efectivo o Nequi.
 CREATE OR REPLACE FUNCTION public.validar_caja_abierta_movimiento()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
