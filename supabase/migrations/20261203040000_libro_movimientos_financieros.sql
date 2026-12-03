@@ -125,6 +125,40 @@ GRANT EXECUTE ON FUNCTION public.efectivo_oficina() TO authenticated, service_ro
 REVOKE ALL ON FUNCTION public.saldo_cuentas_digitales() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.saldo_cuentas_digitales() TO authenticated, service_role;
 
+-- Los pagos de venta siguen exigiendo caja abierta, pero solo pueden entrar a Efectivo o Nequi.
+CREATE OR REPLACE FUNCTION public.validar_caja_abierta_movimiento()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','pg_temp'
+AS $
+DECLARE
+  v_caja uuid;
+  v_nequi uuid;
+BEGIN
+  SELECT id INTO v_caja FROM public.cajas
+   WHERE negocio_id=NEW.negocio_id AND estado_caja='ABIERTA'
+   ORDER BY fecha_apertura DESC LIMIT 1 FOR UPDATE;
+  IF v_caja IS NULL THEN
+    RAISE EXCEPTION 'No puedes registrar el pago porque la caja está cerrada. Abre la caja primero.';
+  END IF;
+  IF NEW.metodo_pago='EFECTIVO' THEN
+    NEW.cuenta_id := NULL;
+  ELSIF NEW.metodo_pago IN ('TRANSFERENCIA','NEQUI') THEN
+    SELECT id INTO v_nequi FROM public.cuentas
+     WHERE negocio_id=NEW.negocio_id AND tipo='NEQUI' AND estado='ACTIVO'
+     ORDER BY nombre LIMIT 1 FOR UPDATE;
+    IF v_nequi IS NULL THEN RAISE EXCEPTION 'No existe una cuenta Nequi activa.'; END IF;
+    IF NEW.cuenta_id IS NOT NULL AND NEW.cuenta_id<>v_nequi THEN
+      RAISE EXCEPTION 'Los pagos digitales deben ingresar a Nequi.';
+    END IF;
+    NEW.cuenta_id := v_nequi;
+  ELSE
+    RAISE EXCEPTION 'Método de pago no permitido. Usa efectivo o transferencia a Nequi.';
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.validar_caja_abierta_movimiento() FROM PUBLIC, anon, authenticated;
+
 -- Los gastos nuevos deben identificar una fuente. Los registros anteriores no se reasignan.
 CREATE OR REPLACE FUNCTION public.validar_origen_gasto()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
