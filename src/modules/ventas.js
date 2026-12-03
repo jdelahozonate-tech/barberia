@@ -1,6 +1,6 @@
 // Módulo de ventas, detalle y registro de pagos.
 export function crearModuloVentas(deps) {
- const { $, dlg, sb, S, esc, dinero, hora, bonito, traducir, toast, ADM, METODOS, mio } = deps;
+ const { $, dlg, sb, S, esc, dinero, hora, bonito, traducir, toast, ADM, mio } = deps;
 function fechaEnZona(d=new Date()){
  const zona=S.negocio?.zona_horaria||'America/Bogota';
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zona,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));
