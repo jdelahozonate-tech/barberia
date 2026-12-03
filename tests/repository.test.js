@@ -837,7 +837,7 @@ test('Caja presenta un panel estructurado de ingresos, egresos, arqueo e histori
   assert.match(finanzas, /Efectivo contado físicamente/);
   assert.match(finanzas, /\.eq\('caja_id',cj\.id\)/);
   assert.match(finanzas, /const esp=Number\(cj\.saldo_inicial\)\+\(por\.EFECTIVO\|\|0\)-gEf-cEf/);
-  assert.match(finanzas, /sb\.rpc\\('cerrar_caja_transaccional'/);
+  assert.match(finanzas, /sb\.rpc\('cerrar_caja_transaccional'/);
   assert.match(transacciones, /estado_caja='CERRADA'/);
   assert.match(transacciones, /diferencia=v_diferencia/);
   assert.match(index, /\.cash-shell/);
