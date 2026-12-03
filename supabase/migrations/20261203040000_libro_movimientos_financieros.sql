@@ -219,6 +219,7 @@ END;
 $$;
 
 DROP TRIGGER IF EXISTS trg_exigir_caja_gasto ON public.gastos;
+DROP TRIGGER IF EXISTS trg_validar_origen_gasto ON public.gastos;
 CREATE TRIGGER trg_validar_origen_gasto
 BEFORE INSERT OR UPDATE OF negocio_id,caja_id,cuenta_id,metodo_pago,valor
 ON public.gastos FOR EACH ROW EXECUTE FUNCTION public.validar_origen_gasto();
@@ -272,6 +273,7 @@ BEGIN
 END;
 $$;
 DROP TRIGGER IF EXISTS trg_validar_caja_pago_compra_inventario ON public.pagos_compras_inventario;
+DROP TRIGGER IF EXISTS trg_validar_origen_pago_compra ON public.pagos_compras_inventario;
 CREATE TRIGGER trg_validar_origen_pago_compra
 BEFORE INSERT OR UPDATE OF metodo_pago,caja_id,cuenta_id,negocio_id,valor_pago
 ON public.pagos_compras_inventario FOR EACH ROW EXECUTE FUNCTION public.validar_origen_pago_compra();
