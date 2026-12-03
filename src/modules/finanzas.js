@@ -255,54 +255,42 @@ async function comisiones(){
 }
 async function saldoDigital(){const{data,error}=await sb.rpc('saldo_cuentas_digitales');return error||data===null||data===undefined?null:Number(data)}
 async function efectivoDisponible(){const{data,error}=await sb.rpc('efectivo_en_caja');return error||data===null||data===undefined?null:Number(data)}
+async function saldoOficina(){const{data,error}=await sb.rpc('efectivo_oficina');return error||data===null||data===undefined?null:Number(data)}
 function prepararLiquidacion(id,p,cajaAbierta){
- let efectivoCaja=null,saldoNequi=null;
+ let efectivoCaja=null,saldoOficinaActual=null,saldoNequi=null;
  const anticipoDisponible=p.anticipos,neto=Math.max(0,p.t-anticipoDisponible);
  const filas=p.L.slice().sort((a,b)=>new Date(a.ventas.fecha_hora)-new Date(b.ventas.fecha_hora)).map(x=>'<div class="liquidation-detail-row"><span><strong>'+esc(x.descripcion||'Servicio')+'</strong><small>'+new Date(x.ventas.fecha_hora).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+' · '+(x.porcentaje_comision_aplicado||0)+'% · '+Number(x.cantidad||1)+' unidad(es)</small></span><strong>'+dinero(x.comision_generada)+'</strong></div>').join('');
- dlg.innerHTML='<form id="liq-form" class="liquidation-form"><header><span class="liquidation-eyebrow">CIERRE DIARIO</span><h2>Liquidar a '+esc(p.n)+'</h2><p>Revisa los servicios cobrados antes de confirmar.</p></header>'+
-  '<div class="liquidation-breakdown">'+filas+'</div>'+
-  '<div id="liq-transf"></div>'+
-  '<label>Fecha de liquidación<input type="date" id="liq-fecha" value="'+fechaLiquidacion()+'" required></label>'+
-  '<div class="liquidation-summary-line"><span>Comisiones generadas</span><strong>'+dinero(p.t)+'</strong></div>'+
-  '<div class="liquidation-summary-line"><span>Anticipos disponibles para aplicar</span><strong class="liquidation-deduction">-'+dinero(anticipoDisponible)+'</strong></div>'+
-  '<label>Descuento adicional<input type="number" id="liq-descuento" min="0" max="'+p.t+'" step="0.01" value="0" inputmode="decimal"></label>'+
-  '<label>Motivo del descuento<input id="liq-motivo" maxlength="180" placeholder="Ej. Herramienta perdida, ajuste acordado"></label>'+
+ dlg.innerHTML='<form id="liq-form" class="liquidation-form"><header><span class="liquidation-eyebrow">CIERRE DIARIO</span><h2>Liquidar a '+esc(p.n)+'</h2><p>Selecciona de qué fuente sale cada parte del pago.</p></header>'+
+  '<div class="liquidation-breakdown">'+filas+'</div><div id="liq-transf"></div><label>Fecha de liquidación<input type="date" id="liq-fecha" value="'+fechaLiquidacion()+'" required></label>'+
+  '<div class="liquidation-summary-line"><span>Comisiones generadas</span><strong>'+dinero(p.t)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos disponibles</span><strong class="liquidation-deduction">−'+dinero(anticipoDisponible)+'</strong></div>'+
+  '<label>Descuento adicional<input type="number" id="liq-descuento" min="0" max="'+p.t+'" step="0.01" value="0"></label><label>Motivo del descuento<input id="liq-motivo" maxlength="180"></label>'+
   '<div class="liquidation-net"><span>Neto después de descuentos y anticipos</span><strong id="liq-neto">'+dinero(neto)+'</strong></div>'+
-  '<label>Dinero que se entrega hoy<input type="number" id="liq-pago" min="0" step="0.01" value="'+(cajaAbierta?neto:0)+'" inputmode="decimal"></label>'+
-  '<label>Método de pago<select id="liq-metodo">'+METODOS+'</select></label>'+
-  '<label>Observaciones<textarea id="liq-observaciones" rows="2" placeholder="Observaciones de la liquidación"></textarea></label>'+
-  '<div id="liq-dividir-box" class="liquidation-split" hidden><label class="liquidation-check"><input type="checkbox" id="liq-dividir" checked><span><strong>Pagar una parte en efectivo y el resto por transferencia</strong><small id="liq-dividir-txt"></small></span></label></div>'+
-  '<p class="liquidation-hint" id="liq-efectivo"></p><p class="liquidation-hint" id="liq-digital"></p><p class="liquidation-hint" id="liq-saldo"></p>'+
-  '<div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
+  '<label>Pago desde Caja del turno<input type="number" id="liq-caja" min="0" step="1" value="0" '+(cajaAbierta?'':'disabled')+'></label><small class="liquidation-hint" id="liq-caja-disp">'+(cajaAbierta?'Consultando efectivo en caja…':'No hay caja abierta')+'</small>'+
+  '<label>Pago desde Efectivo oficina<input type="number" id="liq-oficina" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-oficina-disp">Consultando saldo de oficina…</small>'+
+  '<label>Pago desde Nequi<input type="number" id="liq-nequi" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-nequi-disp">Consultando saldo de Nequi…</small>'+
+  '<p class="liquidation-hint" id="liq-saldo"></p><div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
  dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();transferenciasLiquidacion(p);
- if(cajaAbierta){efectivoDisponible().then(v=>{efectivoCaja=v;if(!dlg.open)return;const h=$('#liq-efectivo');if(h)h.textContent=v===null?'':'Efectivo disponible en caja: '+dinero(v)+'.';calc()});saldoDigital().then(v=>{saldoNequi=v;if(!dlg.open)return;const h=$('#liq-digital');if(h&&v!==null)h.textContent='Saldo en la cuenta de transferencias (según el sistema): '+dinero(v)+'.';calc()})}
+ Promise.all([cajaAbierta?efectivoDisponible():Promise.resolve(0),saldoOficina(),saldoDigital()]).then(([c,o,n])=>{
+  if(!dlg.open)return;efectivoCaja=c??0;saldoOficinaActual=o??0;saldoNequi=n??0;
+  $('#liq-caja-disp').textContent='Disponible: '+dinero(efectivoCaja);$('#liq-oficina-disp').textContent='Disponible: '+dinero(saldoOficinaActual);$('#liq-nequi-disp').textContent='Disponible: '+dinero(saldoNequi);calc();
+ }).catch(()=>{});
  const calc=()=>{
-  const descuento=Number($('#liq-descuento').value)||0,pago=Number($('#liq-pago').value)||0;
-  const anticipoAplicado=Math.min(anticipoDisponible,Math.max(0,p.t-descuento)),total=Math.max(0,p.t-descuento-anticipoAplicado),saldo=Math.max(0,total-pago);
-  $('#liq-neto').textContent=dinero(total);
-  $('#liq-saldo').textContent='Saldo que quedará pendiente: '+dinero(saldo);
-  // Pago dividido: si se paga en efectivo más de lo que hay en caja, se ofrece pagar el resto por transferencia.
-  const esEfectivo=$('#liq-metodo').value==='EFECTIVO',excede=cajaAbierta&&esEfectivo&&efectivoCaja!==null&&pago>efectivoCaja,caja=$('#liq-dividir-box');
-  caja.hidden=!excede;
-  const dividir=excede&&$('#liq-dividir').checked,enEfectivo=dividir?efectivoCaja:pago,porTransf=dividir?pago-efectivoCaja:0;
-  if(excede)$('#liq-dividir-txt').textContent='En caja solo hay '+dinero(efectivoCaja)+'. Se pagan '+dinero(efectivoCaja)+' en efectivo y '+dinero(pago-efectivoCaja)+' por transferencia.';
-  return{descuento,pago,total,saldo,excede,dividir,enEfectivo,porTransf};
+  const descuento=Number($('#liq-descuento').value)||0,pc=Number($('#liq-caja').value)||0,po=Number($('#liq-oficina').value)||0,pn=Number($('#liq-nequi').value)||0;
+  const aplicado=Math.min(anticipoDisponible,Math.max(0,p.t-descuento)),total=Math.max(0,p.t-descuento-aplicado),pagado=pc+po+pn,saldo=Math.max(0,total-pagado);
+  $('#liq-neto').textContent=dinero(total);$('#liq-saldo').textContent='Pago total: '+dinero(pagado)+' · Saldo pendiente: '+dinero(saldo);
+  return{descuento,pc,po,pn,total,pagado,saldo};
  };
- $('#liq-descuento').oninput=calc;$('#liq-pago').oninput=calc;$('#liq-metodo').onchange=calc;$('#liq-dividir').onchange=calc;calc();
+ ['liq-descuento','liq-caja','liq-oficina','liq-nequi'].forEach(id=>$('#'+id).oninput=calc);calc();
  $('#liq-form').onsubmit=async e=>{
-  e.preventDefault();const b=$('#liq-guardar');if(b.disabled)return;
-  const c=calc(),motivo=$('#liq-motivo').value.trim();
+  e.preventDefault();const b=$('#liq-guardar');if(b.disabled)return;const x=calc(),motivo=$('#liq-motivo').value.trim();
   if(!$('#liq-fecha').value)return toast('Selecciona la fecha de liquidación.',true);
-  if(!Number.isFinite(c.descuento)||c.descuento<0||c.descuento>p.t)return toast('El descuento supera el valor disponible.',true);
-  if(c.descuento>0&&motivo.length<3)return toast('Indica el motivo del descuento.',true);
-  if(!Number.isFinite(c.pago)||c.pago<0||c.pago>c.total)return toast('El pago de hoy no puede superar el neto.',true);
-  if(c.pago>0&&!cajaAbierta)return toast('Abre Caja para registrar el pago. También puedes dejar el pago en cero y liquidar el saldo después.',true);
-  if(c.pago>0&&$('#liq-metodo').value==='EFECTIVO'){const ef=await efectivoDisponible();if(ef!==null&&c.pago>ef){if(!c.dividir)return toast('No hay suficiente efectivo en caja. Disponible: '+dinero(ef)+'. Marca "Pagar el resto por transferencia" o baja el valor.',true);c.enEfectivo=ef;c.porTransf=c.pago-ef}}
-  const transf=c.porTransf+(['TRANSFERENCIA','NEQUI','DAVIPLATA','TARJETA'].includes($('#liq-metodo').value)?c.pago:0);
-  if(transf>0){const sd=await saldoDigital();if(sd!==null&&transf>sd&&!confirm('Por transferencia saldrán '+dinero(transf)+' pero el saldo registrado en la cuenta es '+dinero(sd)+'. Verifica que tu cuenta tenga fondos antes de transferir. ¿Continuar con la liquidación?'))return}
-  b.disabled=true;
-  const descuentos=c.descuento>0?[{valor:c.descuento,motivo}]:[];
-  const{data,error}=await sb.rpc('liquidar_barbero',{p_barbero_id:id,p_fecha:$('#liq-fecha').value,p_descuentos:descuentos,p_pago_inicial:c.enEfectivo,p_metodo_pago:$('#liq-metodo').value,p_pago_transferencia:c.porTransf,p_observaciones:$('#liq-observaciones').value.trim()||null});
+  if(!Number.isFinite(x.descuento)||x.descuento<0||x.descuento>p.t)return toast('El descuento supera el valor disponible.',true);
+  if(x.descuento>0&&motivo.length<3)return toast('Indica el motivo del descuento.',true);
+  if([x.pc,x.po,x.pn].some(v=>!Number.isFinite(v)||v<0)||x.pagado>x.total)return toast('Los pagos no pueden ser negativos ni superar el neto.',true);
+  if(x.pc>0&&!cajaAbierta)return toast('No hay caja abierta para usar efectivo del cajón.',true);
+  if(x.pc>Number(efectivoCaja??0)||x.po>Number(saldoOficinaActual??0)||x.pn>Number(saldoNequi??0))return toast('Una de las fuentes no tiene saldo suficiente. Revisa los disponibles.',true);
+  b.disabled=true;const descuentos=x.descuento>0?[{valor:x.descuento,motivo}]:[];
+  const{data,error}=await sb.rpc('liquidar_barbero_con_fuentes',{p_barbero_id:id,p_fecha:$('#liq-fecha').value,p_descuentos:descuentos,p_pago_caja:x.pc,p_pago_oficina:x.po,p_pago_nequi:x.pn,p_observaciones:$('#liq-observaciones')?.value?.trim()||null});
   if(error){b.disabled=false;return toast(traducir(error.message),true)}
   dlg.close();toast('Liquidación registrada. Saldo pendiente: '+dinero(Number(data?.saldo_pendiente||0)));comisiones();
  };
