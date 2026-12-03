@@ -134,11 +134,13 @@ DECLARE
   v_caja uuid;
   v_nequi uuid;
 BEGIN
-  SELECT id INTO v_caja FROM public.cajas
-   WHERE negocio_id=NEW.negocio_id AND estado_caja='ABIERTA'
-   ORDER BY fecha_apertura DESC LIMIT 1 FOR UPDATE;
-  IF v_caja IS NULL THEN
-    RAISE EXCEPTION 'No puedes registrar el pago porque la caja está cerrada. Abre la caja primero.';
+  IF TG_OP='INSERT' THEN
+    SELECT id INTO v_caja FROM public.cajas
+     WHERE negocio_id=NEW.negocio_id AND estado_caja='ABIERTA'
+     ORDER BY fecha_apertura DESC LIMIT 1 FOR UPDATE;
+    IF v_caja IS NULL THEN
+      RAISE EXCEPTION 'No puedes registrar el pago porque la caja está cerrada. Abre la caja primero.';
+    END IF;
   END IF;
   IF NEW.metodo_pago='EFECTIVO' THEN
     NEW.cuenta_id := NULL;
@@ -158,6 +160,10 @@ BEGIN
 END;
 $;
 REVOKE ALL ON FUNCTION public.validar_caja_abierta_movimiento() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_exigir_caja_pago_venta ON public.pagos;
+CREATE TRIGGER trg_validar_fuente_pago_venta
+BEFORE INSERT OR UPDATE OF negocio_id,metodo_pago,cuenta_id
+ON public.pagos FOR EACH ROW EXECUTE FUNCTION public.validar_caja_abierta_movimiento();
 
 -- Los gastos nuevos deben identificar una fuente. Los registros anteriores no se reasignan.
 CREATE OR REPLACE FUNCTION public.validar_origen_gasto()
