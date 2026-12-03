@@ -168,23 +168,31 @@ async function historialCaja(){
  });
  await consultar();
 }
-async function gasto(cj){
- const{data:cajaActiva,error:errorCaja}=await sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle();
- if(errorCaja)return toast(errorCaja.message,true);
- if(!cajaActiva?.id)return toast('Para registrar un gasto, primero abre la caja.',true);
- cj=cajaActiva;
- dlg.innerHTML=`<form id="df"><h2>Registrar gasto</h2><label for="g1">Categoría</label><select id="g1" name="categoria_gasto">${['OPERATIVO','PRODUCTOS','COMISIONES','SERVICIOS_PUBLICOS','ARRIENDO','NOMINA','OTRO'].map(o=>`<option value="${o}">${bonito(o)}</option>`).join('')}</select>
- <label for="g2">Descripción</label><input id="g2" name="descripcion" required><label for="g3">Valor</label><input id="g3" name="valor" type="number" min="1" inputmode="decimal" required>
- <label for="g4">Método de pago</label><select id="g4" name="metodo_pago">${METODOS}</select><label for="g5">Proveedor</label><input id="g5" name="proveedor">
- <div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Guardar gasto</button></div></form>`;
+async function gasto(){
+ const nid=S.perfil.negocio_id;
+ const [rCaja,rCuentas]=await Promise.all([
+  sb.from('cajas').select('id').eq('negocio_id',nid).eq('estado_caja','ABIERTA').maybeSingle(),
+  sb.from('cuentas').select('id,nombre,tipo').eq('negocio_id',nid).eq('estado','ACTIVO').in('tipo',['EFECTIVO','NEQUI'])
+ ]);
+ if(rCaja.error)return toast(rCaja.error.message,true);if(rCuentas.error)return toast(rCuentas.error.message,true);
+ const cuentas=rCuentas.data||[],oficina=cuentas.find(x=>x.tipo==='EFECTIVO'),nequi=cuentas.find(x=>x.tipo==='NEQUI'),caja=rCaja.data;
+ if(!oficina&&!nequi)return toast('No hay cuentas activas para registrar el gasto.',true);
+ const fuentes=(caja?'<option value="CAJA">Caja del turno</option>':'')+(oficina?'<option value="OFICINA">Efectivo oficina</option>':'')+(nequi?'<option value="NEQUI">Nequi</option>':'');
+ dlg.innerHTML='<form id="df"><h2>Registrar gasto</h2><label for="g1">Categoría</label><select id="g1" name="categoria_gasto">'+['OPERATIVO','PRODUCTOS','COMISIONES','SERVICIOS_PUBLICOS','ARRIENDO','NOMINA','OTRO'].map(o=>'<option value="'+o+'">'+bonito(o)+'</option>').join('')+'</select>'+
+  '<label for="g2">Descripción</label><input id="g2" name="descripcion" required><label for="g3">Valor</label><input id="g3" name="valor" type="number" min="1" inputmode="decimal" required>'+
+  '<label for="g6">¿De dónde sale el dinero?</label><select id="g6" required>'+fuentes+'</select><label for="g5">Proveedor</label><input id="g5" name="proveedor">'+
+  '<div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Guardar gasto</button></div></form>';
  dlg.showModal();$('#cx').onclick=()=>dlg.close();
  let guardando=false;
- $('#df').onsubmit=async e=>{e.preventDefault();if(guardando)return;guardando=true;const boton=e.target.querySelector('button[type="submit"],button:not([type])');if(boton)boton.disabled=true;const f=Object.fromEntries(new FormData(e.target)),valor=Number(f.valor);if(!Number.isFinite(valor)||valor<=0){guardando=false;if(boton)boton.disabled=false;return toast('El valor del gasto debe ser un número válido mayor que cero.',true)}
-  const{data:cajaActual,error:errorCajaActual}=await sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle();
-  if(errorCajaActual){guardando=false;if(boton)boton.disabled=false;return toast(errorCajaActual.message,true)}
-  if(!cajaActual?.id){guardando=false;if(boton)boton.disabled=false;return toast('La caja se cerró. Abre una caja para registrar el gasto.',true)}
-  const{error}=await sb.from('gastos').insert({...f,valor,proveedor:f.proveedor||null,negocio_id:S.perfil.negocio_id,usuario_registro:S.perfil.id,caja_id:cajaActual.id});
-  if(error){guardando=false;if(boton)boton.disabled=false;return toast(error.message,true)}dlg.close();toast('Gasto guardado');caja()};
+ $('#df').onsubmit=async e=>{
+  e.preventDefault();if(guardando)return;guardando=true;const boton=e.target.querySelector('button[type="submit"],button:not([type])');if(boton)boton.disabled=true;
+  const f=Object.fromEntries(new FormData(e.target)),valor=Number(f.valor),fuente=$('#g6').value;
+  if(!Number.isFinite(valor)||valor<=0){guardando=false;if(boton)boton.disabled=false;return toast('El valor del gasto debe ser mayor que cero.',true)}
+  const origen=fuente==='OFICINA'?oficina:fuente==='NEQUI'?nequi:null;
+  const {error}=await sb.from('gastos').insert({...f,valor,metodo_pago:fuente==='NEQUI'?'TRANSFERENCIA':'EFECTIVO',proveedor:f.proveedor||null,negocio_id:nid,usuario_registro:S.perfil.id,caja_id:fuente==='CAJA'?caja.id:null,cuenta_id:origen?.id||null});
+  if(error){guardando=false;if(boton)boton.disabled=false;return toast(traducir(error.message),true)}
+  dlg.close();toast('Gasto registrado desde '+(fuente==='CAJA'?'Caja del turno':fuente==='OFICINA'?'Efectivo oficina':'Nequi'));caja();
+ };
 }
 function fechaLiquidacion(){
  const z=S.negocio?.zona_horaria||'America/Bogota';
