@@ -15,7 +15,7 @@ async function caja(){
    </section>
    ${u?`<p class="cash-last">Último cierre: ${new Date(u.fecha_cierre).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})} · contado ${dinero(u.efectivo_contado??0)}${Number(u.diferencia||0)?' · diferencia '+dinero(u.diferencia):' · cuadrado'}</p>`:''}</section>`;
   $('#cash-hist').onclick=historialVista;$('#gs-closed').onclick=()=>gasto();
-  $('#cash-open-form').onsubmit=async e=>{e.preventDefault();const b=$('#ab');if(b.disabled)return;const inicial=Number($('#si').value);if(!Number.isFinite(inicial)||inicial<0)return toast('La base debe ser un valor válido y no negativo.',true);if(oficina!==null&&inicial>oficina)return toast('La base ('+dinero(inicial)+') supera el efectivo disponible en la oficina ('+dinero(oficina)+'). Ajusta el saldo en Cuentas o baja la base.',true);b.disabled=true;const{error}=await sb.from('cajas').insert({negocio_id:nid,usuario_apertura:S.perfil.id,saldo_inicial:inicial});if(error){b.disabled=false;return toast(error.message,true)}toast('Caja abierta. La base salió del efectivo de la oficina.');caja()};
+  $('#cash-open-form').onsubmit=async e=>{e.preventDefault();const b=$('#ab');if(b.disabled)return;const inicial=Number($('#si').value);if(!Number.isFinite(inicial)||inicial<0)return toast('La base debe ser un valor válido y no negativo.',true);if(oficina!==null&&inicial>oficina)return toast('La base ('+dinero(inicial)+') supera el efectivo disponible en la oficina ('+dinero(oficina)+'). Ajusta el saldo en Cuentas o baja la base.',true);b.disabled=true;const{error}=await sb.rpc('abrir_caja_transaccional',{p_saldo_inicial:inicial});if(error){b.disabled=false;return toast(error.message,true)}toast('Caja abierta. La base salió del efectivo de la oficina.');caja()};
   return;
  }
  const[rp,rg,rc]=await Promise.all([
@@ -96,7 +96,7 @@ async function caja(){
   const diferencia=()=>{const valor=$('#ct').value,box=$('#cash-difference');if(valor===''){box.innerHTML='<span>Diferencia</span><strong>Ingresa el efectivo contado</strong>';return}const n=Number(valor),d=n-esp;if(!Number.isFinite(n)||n<0){box.innerHTML='<span>Diferencia</span><strong>Valor no válido</strong>';return}box.innerHTML='<span>'+(d===0?'Caja cuadrada':d>0?'Sobrante':'Faltante')+'</span><strong class="'+(d===0?'balanced':d>0?'positive':'negative')+'">'+(d>0?'+':'')+dinero(d)+'</strong>'};
   $('#ct').oninput=diferencia;
   let cerrando=false;$('#df').onsubmit=async e=>{e.preventDefault();if(cerrando)return;cerrando=true;const boton=$('#cash-confirm-close');if(boton)boton.disabled=true;const n=Number($('#ct').value);if($('#ct').value===''||!Number.isFinite(n)||n<0){cerrando=false;if(boton)boton.disabled=false;return toast('El efectivo contado debe ser un valor válido y no negativo.',true)}
-   const{error}=await sb.from('cajas').update({estado_caja:'CERRADA',fecha_cierre:new Date().toISOString(),usuario_cierre:S.perfil.id,efectivo_esperado:esp,efectivo_contado:n,diferencia:n-esp,observaciones:$('#co').value.trim()||null}).eq('id',cj.id).eq('negocio_id',nid).eq('estado_caja','ABIERTA');
+   const{error}=await sb.rpc('cerrar_caja_transaccional',{p_caja_id:cj.id,p_efectivo_contado:n,p_efectivo_esperado:esp,p_observaciones:$('#co').value.trim()||null});
    if(error){cerrando=false;if(boton)boton.disabled=false;return toast(error.message,true)}dlg.close();toast('Caja cerrada correctamente');caja()};
  };
 }
