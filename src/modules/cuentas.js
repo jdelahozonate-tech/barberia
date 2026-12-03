@@ -47,38 +47,40 @@ export function crearModuloCuentas(deps) {
    <div class="ct-grid">${lista.length?lista.map(tarjeta).join(''):'<p class="empty">Aún no hay cuentas.</p>'}</div>
    <p class="ct-note">Lo que se cobra o se paga por transferencia (incluidas liquidaciones y anticipos) se asocia a la cuenta Nequi. El efectivo de la caja entra a Efectivo barbería solo al cerrarla (se suma lo contado y se descuenta la base con la que se abrió).</p></section>`;
   const por=id=>lista.find(c=>c.id===id);
-  document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>detalle(por(b.dataset.mv),unicaDe(por(b.dataset.mv))));
+  document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>detalle(por(b.dataset.mv)));
   document.querySelectorAll('[data-rt]').forEach(b=>{const c=por(b.dataset.rt);b.onclick=()=>formRetiro(c,M[c.id].saldo)});
  }
- async function detalle(c,unica,rango){
+ async function detalle(c,rango){
   const main=$('#main'),nid=S.perfil.negocio_id,ef=c.tipo==='EFECTIVO',hoyS=hoy(),r0=rango||{desde:hoyS.slice(0,8)+'01',hasta:hoyS};
   main.innerHTML='<section class="ct"><p class="mute">Cargando movimientos…</p></section>';
-  const[rp,rg,rk,rj]=await Promise.all([
+  const[rp,rg,rk,rj,rt]=await Promise.all([
    sb.from('pagos').select('valor_pago,metodo_pago,cuenta_id,fecha_hora,ventas(estado_venta,clientes(nombre),barberos(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO'),
-   sb.from('gastos').select('valor,metodo_pago,fecha_hora,categoria_gasto,descripcion').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO'),
-   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago').eq('negocio_id',nid),
-   sb.from('cajas').select('id,fecha_apertura,fecha_cierre,saldo_inicial,efectivo_contado,efectivo_esperado,diferencia,estado_caja').eq('negocio_id',nid)]);
-  const fallo=[rp,rg,rk,rj].find(r=>r.error);if(fallo)return toast('No fue posible cargar los movimientos: '+traducir(fallo.error.message),true);
-  const d0=c.fecha_saldo_inicial?new Date(desde(c.fecha_saldo_inicial)):null,ok=t=>!d0||new Date(t)>=d0;
-  const dif=k=>Number(k.diferencia||0),cajaMov=k=>[{f:k.fecha_apertura,e:0,s:Number(k.saldo_inicial),t:'Base para abrir la caja',d:'Sale del efectivo de la oficina'},...(k.estado_caja==='CERRADA'?[{f:k.fecha_cierre,e:Number(k.efectivo_contado||0),s:0,t:'Cierre de caja',d:'Efectivo contado'+(dif(k)?' · '+(dif(k)>0?'sobrante ':'faltante ')+dinero(Math.abs(dif(k))):' · cuadrado')}]:[])];
+   sb.from('gastos').select('valor,metodo_pago,fecha_hora,categoria_gasto,descripcion,cuenta_id,caja_id').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO'),
+   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago,cuenta_id,caja_id').eq('negocio_id',nid),
+   sb.from('cajas').select('id,fecha_apertura,fecha_cierre,saldo_inicial,efectivo_contado,efectivo_esperado,diferencia,estado_caja').eq('negocio_id',nid),
+   sb.from('traslados_cuentas').select('cuenta_origen_id,cuenta_destino_id,valor,fecha_hora,motivo').eq('negocio_id',nid)
+  ]);
+  const fallo=[rp,rg,rk,rj,rt].find(r=>r.error);if(fallo)return toast('No fue posible cargar los movimientos: '+traducir(fallo.error.message),true);
+  const d0=c.fecha_saldo_inicial?new Date(desde(c.fecha_saldo_inicial)):null,ok=t=>(!d0||new Date(t)>=d0);
+  const dif=k=>Number(k.diferencia||0);
+  const cajaMov=k=>[{f:k.fecha_apertura,e:0,s:Number(k.saldo_inicial||0),t:'Base para abrir la caja',d:'Sale del efectivo de la oficina'},...(k.estado_caja==='CERRADA'?[{f:k.fecha_cierre,e:Number(k.efectivo_contado||0),s:0,t:'Cierre de caja',d:'Efectivo contado'+(dif(k)?' · '+(dif(k)>0?'sobrante ':'faltante ')+dinero(Math.abs(dif(k))):' · cuadrado')}]:[])];
   const L=[
    ...(ef?(rj.data||[]).filter(k=>ok(k.fecha_apertura)).flatMap(cajaMov):[]),
-   ...(ef?[]:(rp.data||[])).filter(p=>ok(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&(ef?p.metodo_pago==='EFECTIVO':p.cuenta_id===c.id)).map(p=>({f:p.fecha_hora,e:Number(p.valor_pago),s:0,t:'Cobro · '+(p.ventas?.clientes?.nombre||'Cliente de paso'),d:(p.ventas?.barberos?.nombre?'Barbero: '+p.ventas.barberos.nombre+' · ':'')+bonito(p.metodo_pago)})),
-   ...(!ef&&unica?(rg.data||[]).filter(g=>ok(g.fecha_hora)&&g.metodo_pago!=='EFECTIVO').map(g=>({f:g.fecha_hora,e:0,s:Number(g.valor),t:g.descripcion||bonito(g.categoria_gasto),d:bonito(g.categoria_gasto||'Gasto')+' · '+bonito(g.metodo_pago)})):[]),
-   ...(!ef&&unica?(rk.data||[]).filter(p=>ok(p.fecha_pago)&&p.metodo_pago!=='EFECTIVO').map(p=>({f:p.fecha_pago,e:0,s:Number(p.valor_pago),t:'Pago de compra de inventario',d:bonito(p.metodo_pago)})):[])
+   ...(!ef?(rp.data||[]).filter(p=>ok(p.fecha_hora)&&p.ventas?.estado_venta!=='ANULADA'&&p.cuenta_id===c.id).map(p=>({f:p.fecha_hora,e:Number(p.valor_pago),s:0,t:'Cobro · '+(p.ventas?.clientes?.nombre||'Cliente de paso'),d:(p.ventas?.barberos?.nombre?'Barbero: '+p.ventas.barberos.nombre+' · ':'')+bonito(p.metodo_pago)})):[]),
+   ...(rg.data||[]).filter(g=>ok(g.fecha_hora)&&g.cuenta_id===c.id).map(g=>({f:g.fecha_hora,e:0,s:Number(g.valor),t:g.descripcion||bonito(g.categoria_gasto),d:bonito(g.categoria_gasto||'Gasto')+' · '+bonito(g.metodo_pago)})),
+   ...(rk.data||[]).filter(p=>ok(p.fecha_pago)&&p.cuenta_id===c.id).map(p=>({f:p.fecha_pago,e:0,s:Number(p.valor_pago),t:'Pago de compra de inventario',d:bonito(p.metodo_pago)})),
+   ...(rt.data||[]).filter(t=>ok(t.fecha_hora)&&(t.cuenta_origen_id===c.id||t.cuenta_destino_id===c.id)).map(t=>({f:t.fecha_hora,e:t.cuenta_destino_id===c.id?Number(t.valor):0,s:t.cuenta_origen_id===c.id?Number(t.valor):0,t:'Traslado entre cuentas',d:t.motivo||'Movimiento interno'}))
   ].sort((a,b)=>new Date(a.f)-new Date(b.f));
   let acum=Number(c.saldo_inicial||0);L.forEach(m=>{acum+=m.e-m.s;m.saldo=acum});
   const a=r0.desde?new Date(desde(r0.desde)):null,z=r0.hasta?new Date(new Date(desde(r0.hasta)).getTime()+864e5):null;
   const V=L.filter(m=>(!a||new Date(m.f)>=a)&&(!z||new Date(m.f)<z)),antes=L.filter(m=>a&&new Date(m.f)<a);
   const ini=Number(c.saldo_inicial||0)+suma(antes,'e')-suma(antes,'s'),ent=suma(V,'e'),sal=suma(V,'s'),fin=ini+ent-sal;
-  const tile=(t,v,cl)=>`<div class="ct-kpi"><small>${t}</small><strong${cl?` class="${cl}"`:''}>${dinero(v)}</strong></div>`;
-  main.innerHTML=`<section class="ct"><header class="ct-head"><div><button class="ct-back" id="mv-volver">← Volver a cuentas</button><span class="ct-eyebrow">${esc(TIPOS[c.tipo]||'Cuenta').toUpperCase()}</span><h2>${esc(c.nombre)}</h2>${c.detalle?`<p>${esc(c.detalle)}</p>`:''}</div>
-   <form class="ct-filter" id="mv-form"><label>Desde<input type="date" id="mv-d" value="${r0.desde||''}"></label><label>Hasta<input type="date" id="mv-h" value="${r0.hasta||''}"></label></form></header>
-   <div class="ct-kpis four">${tile('Saldo inicial del período',ini)}${tile('Entradas',ent,'in')}${tile('Salidas',sal,'out')}${tile('Saldo final',fin)}</div>
-   <div class="ct-table" role="table" aria-label="Movimientos de ${esc(c.nombre)}"><div class="ct-row ct-th" role="row"><span>Fecha</span><span>Concepto</span><span class="num">Entrada</span><span class="num">Salida</span><span class="num">Saldo</span></div>
-   ${V.length?V.slice().reverse().map(m=>`<div class="ct-row" role="row"><span class="ct-date">${fm(m.f)}</span><span class="ct-concept"><strong>${esc(m.t)}</strong><small>${esc(m.d)}</small></span><span class="num in">${m.e>0?'+'+dinero(m.e):''}</span><span class="num out">${m.s>0?'−'+dinero(m.s):''}</span><span class="num bal">${dinero(m.saldo)}</span></div>`).join(''):'<p class="empty ct-empty">No hay movimientos en este período.</p>'}</div>
-   <p class="ct-note">${V.length} movimiento${V.length===1?'':'s'} en el período seleccionado.</p></section>`;
-  const nuevo=()=>detalle(c,unica,{desde:$('#mv-d').value,hasta:$('#mv-h').value});
+  const tile=(t,v,cl)=>'<div class="ct-kpi"><small>'+t+'</small><strong'+(cl?' class="'+cl+'"':'')+'>'+dinero(v)+'</strong></div>';
+  main.innerHTML='<section class="ct"><header class="ct-head"><div><button class="ct-back" id="mv-volver">← Volver a cuentas</button><span class="ct-eyebrow">'+esc(TIPOS[c.tipo]||'Cuenta').toUpperCase()+'</span><h2>'+esc(c.nombre)+'</h2>'+(c.detalle?'<p>'+esc(c.detalle)+'</p>':'')+'</div><form class="ct-filter" id="mv-form"><label>Desde<input type="date" id="mv-d" value="'+(r0.desde||'')+'"></label><label>Hasta<input type="date" id="mv-h" value="'+(r0.hasta||'')+'"></label></form></header>'+
+   '<div class="ct-kpis four">'+tile('Saldo inicial del período',ini)+tile('Entradas',ent,'in')+tile('Salidas',sal,'out')+tile('Saldo final',fin)+'</div>'+
+   '<div class="ct-table" role="table" aria-label="Movimientos de '+esc(c.nombre)+'"><div class="ct-row ct-th" role="row"><span>Fecha</span><span>Concepto</span><span class="num">Entrada</span><span class="num">Salida</span><span class="num">Saldo</span></div>'+
+   (V.length?V.slice().reverse().map(m=>'<div class="ct-row" role="row"><span class="ct-date">'+fm(m.f)+'</span><span class="ct-concept"><strong>'+esc(m.t)+'</strong><small>'+esc(m.d)+'</small></span><span class="num in">'+(m.e>0?'+'+dinero(m.e):'')+'</span><span class="num out">'+(m.s>0?'−'+dinero(m.s):'')+'</span><span class="num bal">'+dinero(m.saldo)+'</span></div>').join(''):'<p class="empty ct-empty">No hay movimientos en este período.</p>')+'</div><p class="ct-note">'+V.length+' movimiento'+(V.length===1?'':'s')+' en el período seleccionado.</p></section>';
+  const nuevo=()=>detalle(c,{desde:$('#mv-d').value,hasta:$('#mv-h').value});
   $('#mv-volver').onclick=cuentas;$('#mv-d').onchange=nuevo;$('#mv-h').onchange=nuevo;
  }
  function formRetiro(c,saldo){
