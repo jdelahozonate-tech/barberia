@@ -979,3 +979,28 @@ test('liquidación parcial: efectivo + transferencia', () => {
   assert.match(fin, /p_pago_transferencia:c\.porTransf/);
   assert.match(fin, /liq-dividir/);
 });
+
+
+test('libro financiero: cada egreso identifica su cuenta y los traslados no son gastos', () => {
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203040000_libro_movimientos_financieros.sql'), 'utf8');
+  const fuentes = readFileSync(resolve(root, 'supabase/migrations/20261203050000_liquidaciones_por_fuente.sql'), 'utf8');
+  const cuentas = readFileSync(resolve(root, 'src/modules/cuentas.js'), 'utf8');
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS cuenta_id uuid REFERENCES public\.cuentas/);
+  assert.match(sql, /saldo_cuenta_financiera/);
+  assert.match(sql, /validar_origen_gasto/);
+  assert.match(sql, /validar_origen_pago_compra/);
+  assert.match(sql, /traslados_cuentas/);
+  assert.match(sql, /proteger_saldo_inicial_cuenta/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.validar_origen_gasto/);
+  assert.match(fuentes, /liquidar_barbero_con_fuentes/);
+  assert.match(fuentes, /registrar_anticipo_barbero_fuente/);
+  assert.match(fuentes, /registrar_abono_liquidacion_barbero_fuente/);
+  assert.match(cuentas, /trasladar_dinero_cuenta/);
+  assert.doesNotMatch(cuentas, /unicaDe/);
+  assert.match(finanzas, /liquidar_barbero_con_fuentes/);
+  assert.match(finanzas, /registrar_anticipo_barbero_fuente/);
+  assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
+  assert.match(ventas, /Transferencia · Nequi/);
+});
