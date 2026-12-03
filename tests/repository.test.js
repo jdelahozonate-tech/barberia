@@ -613,6 +613,7 @@ test('ventas requieren caja abierta y egresos permiten elegir fuente con validac
   assert.match(ventas, /Para registrar una venta, primero abre la caja/);
   assert.match(ventas, /La caja se cerró\. Abre una caja para registrar la venta/);
   assert.match(finanzas, /¿De dónde sale el dinero\?/);
+  assert.match(finanzas, /gs-closed/);
   assert.match(finanzas, /No hay caja abierta para usar efectivo del cajón/);
   assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
   assert.match(finanzas, /abono-fuente/);
