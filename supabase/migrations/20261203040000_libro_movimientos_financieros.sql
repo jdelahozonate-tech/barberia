@@ -181,7 +181,7 @@ GRANT EXECUTE ON FUNCTION public.saldo_cuentas_digitales() TO authenticated, ser
 CREATE OR REPLACE FUNCTION public.proteger_historial_caja()
 RETURNS trigger LANGUAGE plpgsql
 SET search_path TO 'public','pg_temp'
-AS $
+AS $$
 BEGIN
   IF NEW.saldo_inicial IS DISTINCT FROM OLD.saldo_inicial THEN
     RAISE EXCEPTION 'La base de una caja abierta o cerrada no se puede modificar.';
@@ -198,7 +198,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.proteger_historial_caja() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_proteger_historial_caja ON public.cajas;
 CREATE TRIGGER trg_proteger_historial_caja
@@ -209,7 +209,7 @@ FOR EACH ROW EXECUTE FUNCTION public.proteger_historial_caja();
 CREATE OR REPLACE FUNCTION public.validar_base_apertura_caja()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'public','pg_temp'
-AS $
+AS $$
 DECLARE
   v_cuenta uuid;
   v_disponible numeric;
@@ -224,14 +224,14 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.validar_base_apertura_caja() FROM PUBLIC, anon, authenticated;
 
 -- Los pagos de venta siguen exigiendo caja abierta, pero solo pueden entrar a Efectivo o Nequi.
 CREATE OR REPLACE FUNCTION public.validar_caja_abierta_movimiento()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'public','pg_temp'
-AS $
+AS $$
 DECLARE
   v_caja uuid;
   v_nequi uuid;
@@ -260,7 +260,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.validar_caja_abierta_movimiento() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_exigir_caja_pago_venta ON public.pagos;
 CREATE TRIGGER trg_validar_fuente_pago_venta
@@ -270,7 +270,7 @@ ON public.pagos FOR EACH ROW EXECUTE FUNCTION public.validar_caja_abierta_movimi
 CREATE OR REPLACE FUNCTION public.proteger_fuente_pago_venta()
 RETURNS trigger LANGUAGE plpgsql
 SET search_path TO 'public','pg_temp'
-AS $
+AS $$
 BEGIN
   IF NEW.metodo_pago IS DISTINCT FROM OLD.metodo_pago
      OR NEW.cuenta_id IS DISTINCT FROM OLD.cuenta_id THEN
@@ -278,7 +278,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.proteger_fuente_pago_venta() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_proteger_fuente_pago_venta ON public.pagos;
 CREATE TRIGGER trg_proteger_fuente_pago_venta
@@ -290,7 +290,7 @@ CREATE OR REPLACE FUNCTION public.conciliar_cuenta(
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'public','pg_temp'
-AS $
+AS $$
 DECLARE
   v_negocio uuid := public.mi_negocio();
   v_cuenta public.cuentas%ROWTYPE;
@@ -321,7 +321,7 @@ BEGIN
   RETURNING id INTO v_id;
   RETURN jsonb_build_object('conciliacion_id',v_id,'cuenta',v_cuenta.nombre,'saldo_verificado',p_saldo_verificado);
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.conciliar_cuenta(uuid,numeric,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.conciliar_cuenta(uuid,numeric,text) TO authenticated;
 
@@ -511,19 +511,19 @@ GRANT EXECUTE ON FUNCTION public.trasladar_dinero_cuenta(uuid,uuid,numeric,text)
 
 
 -- El negocio opera únicamente con efectivo de oficina y Nequi.
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='cuentas_tipo_operativo_check' AND conrelid='public.cuentas'::regclass) THEN
     ALTER TABLE public.cuentas ADD CONSTRAINT cuentas_tipo_operativo_check CHECK (tipo IN ('EFECTIVO','NEQUI'));
   END IF;
 END;
-$;
+$$;
 
 -- Serializa el cierre con los retiros y pagos desde Efectivo oficina.
 CREATE OR REPLACE FUNCTION public.validar_cierre_caja_fuente()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'public','pg_temp'
-AS $
+AS $$
 DECLARE
   v_cuenta uuid;
 BEGIN
@@ -538,7 +538,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.validar_cierre_caja_fuente() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_validar_cierre_caja_fuente ON public.cajas;
 CREATE TRIGGER trg_validar_cierre_caja_fuente
