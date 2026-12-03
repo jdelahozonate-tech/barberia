@@ -134,7 +134,7 @@ async function historialCaja(){
    const [abiertasPorInicio,cerradasPorCierre,p,g,pc]=await Promise.all([
     traerTodo(()=>sb.from('cajas').select('*').eq('negocio_id',nid).gte('fecha_apertura',inicioUTC).lt('fecha_apertura',finUTC).order('fecha_apertura',{ascending:false})),
     traerTodo(()=>sb.from('cajas').select('*').eq('negocio_id',nid).eq('estado_caja','CERRADA').gte('fecha_cierre',inicioUTC).lt('fecha_cierre',finUTC).order('fecha_cierre',{ascending:false})),
-    traerTodo(()=>sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,estado_pago,ventas(estado_venta,clientes(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO').gte('fecha_hora',inicioUTC).lt('fecha_hora',finUTC).order('fecha_hora',{ascending:false})),
+    traerTodo(()=>sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,estado_pago,ventas(estado_venta,conservar_ingreso_anulacion,clientes(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO').gte('fecha_hora',inicioUTC).lt('fecha_hora',finUTC).order('fecha_hora',{ascending:false})),
     traerTodo(()=>sb.from('gastos').select('valor,metodo_pago,fecha_hora,descripcion,categoria_gasto,proveedor,estado_gasto,caja_id').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO').gte('fecha_hora',inicioUTC).lt('fecha_hora',finUTC).order('fecha_hora',{ascending:false})),
     traerTodo(()=>sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago,compra_id,caja_id').eq('negocio_id',nid).gte('fecha_pago',inicioUTC).lt('fecha_pago',finUTC).order('fecha_pago',{ascending:false}))
    ]);
