@@ -296,22 +296,19 @@ function prepararLiquidacion(id,p,cajaAbierta){
  };
 }
 async function registrarAnticipo(barberos){
- dlg.innerHTML='<form id="anticipo-form" class="liquidation-form"><header><span class="liquidation-eyebrow">ADELANTO DE DINERO</span><h2>Registrar anticipo</h2><p>El valor se registra como egreso de Caja y se descontará de próximas liquidaciones.</p></header>'+
+ const [rc,ra]=await Promise.all([sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle(),sb.from('cuentas').select('id,tipo').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').in('tipo',['EFECTIVO','NEQUI'])]);
+ if(rc.error)return toast(rc.error.message,true);if(ra.error)return toast(ra.error.message,true);
+ const fuentes=(rc.data?.id?'<option value="CAJA">Caja del turno</option>':'')+((ra.data||[]).some(x=>x.tipo==='EFECTIVO')?'<option value="OFICINA">Efectivo oficina</option>':'')+((ra.data||[]).some(x=>x.tipo==='NEQUI')?'<option value="NEQUI">Nequi</option>':'');
+ dlg.innerHTML='<form id="anticipo-form" class="liquidation-form"><header><span class="liquidation-eyebrow">ADELANTO DE DINERO</span><h2>Registrar anticipo</h2><p>Selecciona la fuente. El anticipo se descontará de próximas liquidaciones.</p></header>'+
   '<label>Barbero<select id="ant-barbero" required>'+barberos.map(b=>'<option value="'+b.id+'">'+esc(b.nombre)+'</option>').join('')+'</select></label>'+
-  '<label>Valor del anticipo<input id="ant-valor" type="number" min="1" step="0.01" inputmode="decimal" required></label>'+
-  '<label>Método de entrega<select id="ant-metodo">'+METODOS+'</select></label>'+
+  '<label>Valor del anticipo<input id="ant-valor" type="number" min="1" step="1" required></label><label>Fuente del dinero<select id="ant-fuente" required>'+fuentes+'</select></label>'+
   '<label>Motivo<input id="ant-motivo" maxlength="180" placeholder="Ej. Anticipo de la semana" required></label>'+
   '<div class="acts"><button type="button" class="btn sec" id="ant-cerrar">Cancelar</button><button class="btn" id="ant-guardar">Registrar anticipo</button></div></form>';
  dlg.showModal();$('#ant-cerrar').onclick=()=>dlg.close();
- $('#anticipo-form').onsubmit=async e=>{
-  e.preventDefault();const b=$('#ant-guardar');if(b.disabled)return;
-  const valor=Number($('#ant-valor').value),motivo=$('#ant-motivo').value.trim();
-  if(!(valor>0)||motivo.length<3)return toast('Revisa el valor y el motivo del anticipo.',true);
-  if($('#ant-metodo').value==='EFECTIVO'){const ef=await efectivoDisponible();if(ef===null)return toast('Abre la caja antes de entregar un anticipo.',true);if(valor>ef)return toast('No hay suficiente efectivo en caja. Disponible: '+dinero(ef)+'.',true)}
-  b.disabled=true;
-  const{error}=await sb.rpc('registrar_anticipo_barbero',{p_barbero_id:$('#ant-barbero').value,p_valor:valor,p_motivo:motivo,p_metodo_pago:$('#ant-metodo').value});
-  if(error){b.disabled=false;return toast(traducir(error.message),true)}
-  dlg.close();toast('Anticipo registrado en Caja y en la cuenta del barbero.');comisiones();
+ $('#anticipo-form').onsubmit=async e=>{e.preventDefault();const b=$('#ant-guardar');if(b.disabled)return;const valor=Number($('#ant-valor').value),motivo=$('#ant-motivo').value.trim(),fuente=$('#ant-fuente').value;
+  if(!(valor>0)||motivo.length<3)return toast('Revisa el valor y el motivo del anticipo.',true);b.disabled=true;
+  const{error}=await sb.rpc('registrar_anticipo_barbero_fuente',{p_barbero_id:$('#ant-barbero').value,p_valor:valor,p_motivo:motivo,p_fuente:fuente});
+  if(error){b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Anticipo registrado desde '+fuente+'.');comisiones();
  };
 }
 async function historialLiquidaciones(){
