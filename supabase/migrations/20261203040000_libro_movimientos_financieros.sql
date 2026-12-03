@@ -92,7 +92,7 @@ BEGIN
   END IF;
 
   -- Sin corte verificado, los egresos históricos sin fuente impiden usar Nequi como saldo disponible.
-  IF v_cuenta.tipo='NEQUI' AND NOT v_conciliada AND EXISTS (
+  IF v_cuenta.tipo='NEQUI' AND EXISTS (
     SELECT 1 FROM public.gastos g
      WHERE g.negocio_id=v_negocio AND g.cuenta_id IS NULL
        AND (g.metodo_pago<>'EFECTIVO' OR g.caja_id IS NULL)
