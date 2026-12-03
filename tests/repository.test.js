@@ -1095,3 +1095,18 @@ test('los reembolsos tienen categoría separada y no duplican la utilidad operat
   assert.match(inicio, /'DEVOLUCION':'GASTO'/);
   assert.match(ganancia, /'DEVOLUCION_VENTA'/);
 });
+
+
+test('las anulaciones nuevas conservan el recaudo; el histórico mantiene el tratamiento anterior', () => {
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  const cuentas = readFileSync(resolve(root, 'src/modules/cuentas.js'), 'utf8');
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const inicio = readFileSync(resolve(root, 'src/modules/inicio.js'), 'utf8');
+  assert.match(sql, /conservar_ingreso_anulacion boolean NOT NULL DEFAULT false/);
+  assert.match(sql, /conservar_ingreso_anulacion = TRUE/);
+  assert.match(sql, /v2\\.conservar_ingreso_anulacion IS TRUE/);
+  assert.match(sql, /v\\.conservar_ingreso_anulacion IS TRUE/);
+  assert.match(cuentas, /conservar_ingreso_anulacion===true/);
+  assert.match(finanzas, /conservar_ingreso_anulacion===true/);
+  assert.match(inicio, /conservar_ingreso_anulacion===true/);
+});
