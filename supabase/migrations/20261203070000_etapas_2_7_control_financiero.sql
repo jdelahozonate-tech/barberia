@@ -20,7 +20,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.proteger_flag_ingreso_anulacion() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.proteger_flag_ingreso_anulacion() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.proteger_flag_ingreso_anulacion() TO authenticated;
 DROP TRIGGER IF EXISTS trg_proteger_flag_ingreso_anulacion_insert ON public.ventas;
 CREATE TRIGGER trg_proteger_flag_ingreso_anulacion_insert
 BEFORE INSERT ON public.ventas
