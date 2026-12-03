@@ -337,7 +337,7 @@ async function verLiquidacion(l){
  dlg.innerHTML='<div class="liquidation-history"><header><span class="liquidation-eyebrow">DETALLE DE LIQUIDACIÓN</span><h2>'+esc(l.barberos?.nombre||'Barbero')+'</h2><p>'+l.fecha_liquidacion+' · '+bonito(l.estado_liquidacion)+'</p></header>'+
   '<div class="liquidation-summary-line"><span>Comisiones</span><strong>'+dinero(l.total_comisiones)+'</strong></div><div class="liquidation-summary-line"><span>Descuentos</span><strong class="liquidation-deduction">-'+dinero(l.total_descuentos)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos aplicados</span><strong class="liquidation-deduction">-'+dinero(l.total_anticipos)+'</strong></div><div class="liquidation-summary-line"><span>Neto</span><strong>'+dinero(l.total_neto)+'</strong></div><div class="liquidation-summary-line"><span>Pagado</span><strong>'+dinero(l.total_pagado)+'</strong></div><div class="liquidation-net"><span>Saldo pendiente</span><strong>'+dinero(l.saldo_pendiente)+'</strong></div>'+
   (filas?'<h3>Movimientos</h3>'+filas:'')+
-  (Number(l.saldo_pendiente)>0&&l.estado_liquidacion!=='ANULADA'?'<form id="abono-form"><label>Registrar abono<input id="abono-valor" type="number" min="0.01" max="'+Number(l.saldo_pendiente)+'" step="0.01" value="'+Number(l.saldo_pendiente)+'" required></label><label>Método<select id="abono-metodo">'+METODOS+'</select></label><label>Observación<input id="abono-motivo" value="Abono a liquidación"></label><button class="btn block" id="abono-guardar">Registrar abono</button></form>':'')+
+  (Number(l.saldo_pendiente)>0&&l.estado_liquidacion!=='ANULADA'?'<form id="abono-form"><label>Registrar abono<input id="abono-valor" type="number" min="0.01" max="'+Number(l.saldo_pendiente)+'" step="0.01" value="'+Number(l.saldo_pendiente)+'" required></label><label>Fuente<select id="abono-fuente"><option value="CAJA">Caja del turno</option><option value="OFICINA">Efectivo oficina</option><option value="NEQUI">Nequi</option></select></label><label>Observación<input id="abono-motivo" value="Abono a liquidación"></label><button class="btn block" id="abono-guardar">Registrar abono</button></form>':'')+
   '<div class="acts"><button type="button" class="btn sec" id="ver-cerrar">Volver</button></div></div>';
  $('#ver-cerrar').onclick=()=>historialLiquidaciones();
  const form=$('#abono-form');if(form)form.onsubmit=async e=>{
@@ -347,7 +347,7 @@ async function verLiquidacion(l){
   b.disabled=true;
   const{error}=await sb.rpc('registrar_abono_liquidacion_barbero_fuente',{p_liquidacion_id:l.id,p_valor:valor,p_fuente:$('#abono-fuente').value,p_motivo:$('#abono-motivo').value.trim()});
   if(error){b.disabled=false;return toast(traducir(error.message),true)}
-  toast('Abono registrado en Caja');historialLiquidaciones();
+  toast('Abono registrado desde la fuente seleccionada.');historialLiquidaciones();
  };
 }
 
