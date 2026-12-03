@@ -248,7 +248,7 @@ DECLARE
   v_saldo numeric;
 BEGIN
   IF auth.uid() IS NULL OR v_negocio IS NULL THEN RAISE EXCEPTION 'Sesión o negocio no válido.'; END IF;
-  IF public.mi_rol() NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN RAISE EXCEPTION 'No tienes permisos para retirar dinero.'; END IF;
+  IF COALESCE(public.mi_rol(),'') NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN RAISE EXCEPTION 'No tienes permisos para retirar dinero.'; END IF;
   IF p_valor IS NULL OR p_valor<=0 OR p_valor::text IN ('NaN','Infinity','-Infinity') THEN RAISE EXCEPTION 'El valor del retiro debe ser positivo.'; END IF;
   IF length(btrim(COALESCE(p_motivo,'')))<3 THEN RAISE EXCEPTION 'Escribe el motivo del retiro.'; END IF;
   SELECT * INTO v_cuenta FROM public.cuentas
@@ -298,3 +298,42 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.trasladar_dinero_cuenta(uuid,uuid,numeric,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.trasladar_dinero_cuenta(uuid,uuid,numeric,text) TO authenticated;
+
+
+-- Una sola cuenta activa por tipo para evitar saldos ambiguos.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_cuentas_activas_efectivo_nequi
+ON public.cuentas(negocio_id,tipo)
+WHERE estado='ACTIVO' AND tipo IN ('EFECTIVO','NEQUI');
+
+-- Impide reescribir el saldo inicial una vez que la cuenta tiene actividad.
+CREATE OR REPLACE FUNCTION public.proteger_saldo_inicial_cuenta()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','pg_temp'
+AS $$
+BEGIN
+  IF NEW.saldo_inicial IS DISTINCT FROM OLD.saldo_inicial
+     OR NEW.fecha_saldo_inicial IS DISTINCT FROM OLD.fecha_saldo_inicial THEN
+    IF EXISTS (SELECT 1 FROM public.pagos p
+        WHERE p.negocio_id=OLD.negocio_id AND p.cuenta_id=OLD.id)
+       OR EXISTS (SELECT 1 FROM public.gastos g
+        WHERE g.negocio_id=OLD.negocio_id AND g.cuenta_id=OLD.id)
+       OR EXISTS (SELECT 1 FROM public.pagos_compras_inventario pc
+        WHERE pc.negocio_id=OLD.negocio_id AND pc.cuenta_id=OLD.id)
+       OR EXISTS (SELECT 1 FROM public.cajas k WHERE k.negocio_id=OLD.negocio_id)
+       OR EXISTS (SELECT 1 FROM public.traslados_cuentas t
+        WHERE t.cuenta_origen_id=OLD.id OR t.cuenta_destino_id=OLD.id) THEN
+      RAISE EXCEPTION 'El saldo inicial ya tiene movimientos asociados y no se puede modificar. Usa un movimiento de ajuste conciliatorio.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.proteger_saldo_inicial_cuenta() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_proteger_saldo_inicial_cuenta ON public.cuentas;
+CREATE TRIGGER trg_proteger_saldo_inicial_cuenta
+BEFORE UPDATE OF saldo_inicial,fecha_saldo_inicial ON public.cuentas
+FOR EACH ROW EXECUTE FUNCTION public.proteger_saldo_inicial_cuenta();
+
+-- Las funciones de validación se invocan solo desde triggers, nunca como RPC pública.
+REVOKE ALL ON FUNCTION public.validar_origen_gasto() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.validar_origen_pago_compra() FROM PUBLIC, anon, authenticated;
