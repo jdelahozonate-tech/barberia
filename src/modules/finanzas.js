@@ -76,7 +76,7 @@ async function caja(){
    <div class="cash-movement-toolbar"><label for="cash-filter">Mostrar<select id="cash-filter"><option value="todos">Todos los movimientos</option><option value="ingreso">Ingresos</option><option value="gasto">Gastos</option><option value="compra">Pagos a proveedores</option></select></label><span>Del más reciente al más antiguo</span></div>
    <div class="cash-movement-list" id="cash-movement-list">${htmlMovimientos(movimientos)}</div>
   </details>
-  <footer class="cash-actions"><div><strong>¿Terminaste el turno?</strong><small>Al cerrar, el efectivo contado entra a la cuenta Efectivo barbería.</small></div><div><button class="btn sec" id="gs">＋ Registrar gasto</button><button class="btn cash-close-button" id="ce">Realizar cierre de caja</button></div></footer>
+  <footer class="cash-actions"><div><strong>¿Terminaste el turno?</strong><small>Al cerrar, el efectivo contado entra a la cuenta Efectivo oficina.</small></div><div><button class="btn sec" id="gs">＋ Registrar gasto</button><button class="btn cash-close-button" id="ce">Realizar cierre de caja</button></div></footer>
  </section>`;
  $('#cash-hist').onclick=historialVista;
  saldoDigital().then(v=>{const e=$('#cash-saldo-digital');if(e)e.textContent=v===null?'—':dinero(v)});
@@ -90,7 +90,7 @@ async function caja(){
    <label for="ct">Efectivo contado físicamente</label><input id="ct" type="number" min="0" step="1" inputmode="decimal" placeholder="Escribe el valor contado" required>
    <div class="cash-close-difference" id="cash-difference"><span>Diferencia</span><strong>Ingresa el efectivo contado</strong></div>
    <label for="co">Observaciones del cierre <small>(opcional)</small></label><textarea id="co" rows="3" placeholder="Anota novedades, faltantes o sobrantes..."></textarea>
-   <div class="cash-close-hint">Al confirmar, <strong>lo contado entra a la cuenta Efectivo barbería</strong>. La base de apertura (${dinero(cj.saldo_inicial)}) ya había salido de esa cuenta.</div><div class="cash-close-hint">Si el efectivo contado no coincide con el esperado, la diferencia quedará registrada para consulta posterior.</div>
+   <div class="cash-close-hint">Al confirmar, <strong>lo contado entra a la cuenta Efectivo oficina</strong>. La base de apertura (${dinero(cj.saldo_inicial)}) ya había salido de esa cuenta.</div><div class="cash-close-hint">Si el efectivo contado no coincide con el esperado, la diferencia quedará registrada para consulta posterior.</div>
    <div class="acts"><button type="button" class="btn sec" id="cx">Volver</button><button class="btn" id="cash-confirm-close">Confirmar cierre</button></div></form>`;
   dlg.showModal();$('#cx').onclick=()=>dlg.close();
   const diferencia=()=>{const valor=$('#ct').value,box=$('#cash-difference');if(valor===''){box.innerHTML='<span>Diferencia</span><strong>Ingresa el efectivo contado</strong>';return}const n=Number(valor),d=n-esp;if(!Number.isFinite(n)||n<0){box.innerHTML='<span>Diferencia</span><strong>Valor no válido</strong>';return}box.innerHTML='<span>'+(d===0?'Caja cuadrada':d>0?'Sobrante':'Faltante')+'</span><strong class="'+(d===0?'balanced':d>0?'positive':'negative')+'">'+(d>0?'+':'')+dinero(d)+'</strong>'};
