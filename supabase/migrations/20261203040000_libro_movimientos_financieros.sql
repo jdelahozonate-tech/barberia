@@ -218,6 +218,7 @@ BEGIN
    WHERE negocio_id=NEW.negocio_id AND tipo='EFECTIVO' AND estado='ACTIVO'
    ORDER BY id LIMIT 1 FOR UPDATE;
   IF v_cuenta IS NULL THEN RAISE EXCEPTION 'No existe Efectivo oficina activo.'; END IF;
+  NEW.fecha_apertura := clock_timestamp();
   v_disponible := public.saldo_cuenta_financiera(v_cuenta);
   IF v_disponible IS NOT NULL AND NEW.saldo_inicial>v_disponible THEN
     RAISE EXCEPTION 'La base de apertura (%) supera el efectivo disponible en Efectivo oficina (%).',NEW.saldo_inicial,v_disponible;
@@ -258,9 +259,10 @@ BEGIN
   ELSE
     RAISE EXCEPTION 'Método de pago no permitido. Usa efectivo o transferencia a Nequi.';
   END IF;
+  IF TG_OP='INSERT' THEN NEW.fecha_hora := clock_timestamp(); END IF;
   RETURN NEW;
 END;
-$$;
+$;
 REVOKE ALL ON FUNCTION public.validar_caja_abierta_movimiento() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_exigir_caja_pago_venta ON public.pagos;
 CREATE TRIGGER trg_validar_fuente_pago_venta
@@ -347,6 +349,7 @@ BEGIN
      FOR UPDATE;
     IF v_caja IS NULL THEN RAISE EXCEPTION 'La caja no está abierta.'; END IF;
     NEW.cuenta_id := NULL;
+    IF TG_OP='INSERT' THEN NEW.fecha_hora := clock_timestamp(); END IF;
     v_saldo := COALESCE(public.efectivo_en_caja(),0);
     IF TG_OP='UPDATE' AND OLD.metodo_pago='EFECTIVO' AND OLD.caja_id=NEW.caja_id THEN
       v_saldo := v_saldo + OLD.valor;
@@ -370,6 +373,7 @@ BEGIN
      FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'La cuenta seleccionada no pertenece a este negocio o está inactiva.'; END IF;
   END IF;
+  IF TG_OP='INSERT' THEN NEW.fecha_hora := clock_timestamp(); END IF;
   IF (NEW.metodo_pago='EFECTIVO' AND v_cuenta.tipo<>'EFECTIVO')
      OR (NEW.metodo_pago<>'EFECTIVO' AND v_cuenta.tipo<>'NEQUI') THEN
     RAISE EXCEPTION 'La cuenta seleccionada no corresponde al método de pago.';
@@ -409,6 +413,7 @@ BEGIN
      FOR UPDATE;
     IF v_caja IS NULL THEN RAISE EXCEPTION 'La caja no está abierta.'; END IF;
     NEW.cuenta_id := NULL;
+    IF TG_OP='INSERT' THEN NEW.fecha_pago := clock_timestamp(); END IF;
     v_saldo := COALESCE(public.efectivo_en_caja(),0);
     IF TG_OP='UPDATE' AND OLD.metodo_pago='EFECTIVO' AND OLD.caja_id=NEW.caja_id THEN
       v_saldo := v_saldo + OLD.valor_pago;
@@ -430,6 +435,7 @@ BEGIN
      FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'La cuenta seleccionada no pertenece a este negocio o está inactiva.'; END IF;
   END IF;
+  IF TG_OP='INSERT' THEN NEW.fecha_pago := clock_timestamp(); END IF;
   IF (NEW.metodo_pago='EFECTIVO' AND v_cuenta.tipo<>'EFECTIVO')
      OR (NEW.metodo_pago<>'EFECTIVO' AND v_cuenta.tipo<>'NEQUI') THEN
     RAISE EXCEPTION 'La cuenta seleccionada no corresponde al método de pago.';
@@ -501,8 +507,8 @@ BEGIN
     OR v_destino.tipo NOT IN ('EFECTIVO','NEQUI') THEN RAISE EXCEPTION 'Las cuentas seleccionadas no son válidas.'; END IF;
   v_saldo := public.saldo_cuenta_financiera(v_origen.id);
   IF p_valor>v_saldo THEN RAISE EXCEPTION 'Saldo insuficiente en %. Disponible: %.',v_origen.nombre,v_saldo; END IF;
-  INSERT INTO public.traslados_cuentas(negocio_id,cuenta_origen_id,cuenta_destino_id,valor,motivo,usuario_registro)
-  VALUES(v_negocio,v_origen.id,v_destino.id,p_valor,btrim(p_motivo),auth.uid()) RETURNING id INTO v_id;
+  INSERT INTO public.traslados_cuentas(negocio_id,cuenta_origen_id,cuenta_destino_id,valor,motivo,usuario_registro,fecha_hora)
+  VALUES(v_negocio,v_origen.id,v_destino.id,p_valor,btrim(p_motivo),auth.uid(),clock_timestamp()) RETURNING id INTO v_id;
   RETURN jsonb_build_object('traslado_id',v_id,'valor',p_valor);
 END;
 $$;
@@ -535,10 +541,11 @@ BEGIN
      WHERE negocio_id=NEW.negocio_id AND tipo='EFECTIVO' AND estado='ACTIVO'
      ORDER BY id LIMIT 1 FOR UPDATE;
     IF v_cuenta IS NULL THEN RAISE EXCEPTION 'No existe Efectivo oficina activo.'; END IF;
+    NEW.fecha_cierre := clock_timestamp();
   END IF;
   RETURN NEW;
 END;
-$$;
+$;
 REVOKE ALL ON FUNCTION public.validar_cierre_caja_fuente() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_validar_cierre_caja_fuente ON public.cajas;
 CREATE TRIGGER trg_validar_cierre_caja_fuente
