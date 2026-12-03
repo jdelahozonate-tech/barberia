@@ -37,13 +37,15 @@ export function crearModuloCuentas(deps) {
   const fechaInicioNequi=lista.find(x=>x.tipo==='NEQUI')?.fecha_saldo_inicial,desdeNequi=fechaInicioNequi?new Date(desde(fechaInicioNequi)):null;
   const pendientesLegacy=[...gastos.filter(g=>g.metodo_pago!=='EFECTIVO'&&!g.cuenta_id&&(!desdeNequi||new Date(g.fecha_hora)>=desdeNequi)).map(g=>Number(g.valor||0)),...compras.filter(p=>p.metodo_pago!=='EFECTIVO'&&!p.cuenta_id&&(!desdeNequi||new Date(p.fecha_pago)>=desdeNequi)).map(p=>Number(p.valor_pago||0))],totalPendienteLegacy=pendientesLegacy.reduce((s,v)=>s+v,0);
   const idNequi=lista.find(x=>x.tipo==='NEQUI')?.id,ultimaConciliacionNequi=conciliaciones.filter(x=>x.cuenta_id===idNequi).slice(-1)[0]||null;
+  const desdeCorteNequi=ultimaConciliacionNequi?new Date(ultimaConciliacionNequi.fecha_corte):desdeNequi;
+  const pendientesOperativas=[...gastos.filter(g=>g.metodo_pago!=='EFECTIVO'&&!g.cuenta_id&&(!desdeCorteNequi||new Date(g.fecha_hora)>=desdeCorteNequi)),...compras.filter(p=>p.metodo_pago!=='EFECTIVO'&&!p.cuenta_id&&(!desdeCorteNequi||new Date(p.fecha_pago)>=desdeCorteNequi))];
   let enCaja=null;if(abierta){const{data:ec}=await sb.rpc('efectivo_en_caja');enCaja=ec==null?null:Number(ec)}
   const orden=c=>({EFECTIVO:0,NEQUI:1}[c.tipo]??2);lista.sort((a,b)=>orden(a)-orden(b)||a.nombre.localeCompare(b.nombre));
   const M=Object.fromEntries(lista.map(c=>[c.id,movimientos(c,pagos,gastos,compras,traslados,cajas)]));
   const saldosRPC=await Promise.all(lista.map(c=>sb.rpc('saldo_cuenta_financiera',{p_cuenta_id:c.id})));
   const falloSaldo=saldosRPC.find(x=>x.error);if(falloSaldo)return toast('No fue posible verificar el saldo: '+traducir(falloSaldo.error.message),true);
   saldosRPC.forEach((x,i)=>{M[lista[i].id].saldo=Number(x.data||0)});
-  const nequiBloqueada=totalPendienteLegacy>0&&!ultimaConciliacionNequi;
+  const nequiBloqueada=pendientesOperativas.length>0;
   const activas=lista,total=activas.reduce((t,c)=>t+M[c.id].saldo,0);
   const kpi=(t,v,cl)=>`<div class="ct-kpi"><small>${t}</small><strong${cl?` class="${cl}"`:''}>${dinero(v)}</strong></div>`;
   const tarjeta=c=>{const m=M[c.id],sin=!c.fecha_saldo_inicial,ultima=conciliaciones.filter(x=>x.cuenta_id===c.id).slice(-1)[0];
@@ -77,8 +79,9 @@ export function crearModuloCuentas(deps) {
   ]);
   const fallo=[rp,rg,rk,rj,rt,rrc].find(r=>r.error);if(fallo)return toast('No fue posible cargar los movimientos: '+traducir(fallo.error.message),true);
   const d0=c.fecha_saldo_inicial?new Date(desde(c.fecha_saldo_inicial)):null,ok=t=>!d0||new Date(t)>=d0;
-  const pendientes=[...(rg.data||[]).filter(g=>g.metodo_pago!=='EFECTIVO'&&!g.cuenta_id&&ok(g.fecha_hora)),...(rk.data||[]).filter(p=>p.metodo_pago!=='EFECTIVO'&&!p.cuenta_id&&ok(p.fecha_pago))];
-  const bloqueada=c.tipo==='NEQUI'&&pendientes.length>0&&!(rrc.data||[]).length;
+  const ultimaConciliacion=(rrc.data||[]).slice(-1)[0]||null,dCorte=ultimaConciliacion?new Date(ultimaConciliacion.fecha_corte):d0;
+  const pendientes=[...(rg.data||[]).filter(g=>g.metodo_pago!=='EFECTIVO'&&!g.cuenta_id&&(!dCorte||new Date(g.fecha_hora)>=dCorte)),...(rk.data||[]).filter(p=>p.metodo_pago!=='EFECTIVO'&&!p.cuenta_id&&(!dCorte||new Date(p.fecha_pago)>=dCorte))];
+  const bloqueada=c.tipo==='NEQUI'&&pendientes.length>0;
   const dif=k=>Number(k.diferencia||0),cajaMov=k=>[{f:k.fecha_apertura,e:0,s:Number(k.saldo_inicial||0),t:'Base para abrir la caja',d:'Sale de Efectivo oficina'},...(k.estado_caja==='CERRADA'?[{f:k.fecha_cierre,e:Number(k.efectivo_contado||0),s:0,t:'Cierre de caja',d:'Efectivo contado'+(dif(k)?' · '+(dif(k)>0?'sobrante ':'faltante ')+dinero(Math.abs(dif(k))):' · cuadrado')}]:[])];
   const L=[
    ...(ef?(rj.data||[]).filter(k=>ok(k.fecha_apertura)).flatMap(cajaMov):[]),
