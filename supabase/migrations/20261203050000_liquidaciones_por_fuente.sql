@@ -27,7 +27,7 @@ DECLARE
   v_fuente text;
   v_item record;
 BEGIN
-  IF auth.uid() IS NULL OR v_negocio IS NULL OR public.mi_rol() NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
+  IF auth.uid() IS NULL OR v_negocio IS NULL OR COALESCE(public.mi_rol(),'') NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
     RAISE EXCEPTION 'No tienes permisos para liquidar barberos.';
   END IF;
   IF COALESCE(p_pago_caja,0)<0 OR COALESCE(p_pago_oficina,0)<0 OR COALESCE(p_pago_nequi,0)<0
@@ -121,7 +121,7 @@ DECLARE
   v_gasto uuid;
   v_movimiento uuid;
 BEGIN
-  IF auth.uid() IS NULL OR v_negocio IS NULL OR public.mi_rol() NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
+  IF auth.uid() IS NULL OR v_negocio IS NULL OR COALESCE(public.mi_rol(),'') NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
     RAISE EXCEPTION 'No tienes permisos para registrar anticipos.';
   END IF;
   IF p_valor IS NULL OR p_valor<=0 OR p_valor::text IN ('NaN','Infinity','-Infinity') THEN
@@ -182,7 +182,7 @@ DECLARE
   v_gasto uuid;
   v_movimiento uuid;
 BEGIN
-  IF auth.uid() IS NULL OR v_negocio IS NULL OR public.mi_rol() NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
+  IF auth.uid() IS NULL OR v_negocio IS NULL OR COALESCE(public.mi_rol(),'') NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
     RAISE EXCEPTION 'No tienes permisos para registrar abonos.';
   END IF;
   IF p_valor IS NULL OR p_valor<=0 OR p_valor::text IN ('NaN','Infinity','-Infinity') THEN
