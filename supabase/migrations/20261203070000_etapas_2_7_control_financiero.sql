@@ -1,6 +1,31 @@
 
 -- Etapas 2 a 7: operaciones de caja y venta consistentes con el libro financiero.
 ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS conservar_ingreso_anulacion boolean NOT NULL DEFAULT false;
+
+CREATE OR REPLACE FUNCTION public.proteger_flag_ingreso_anulacion()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO 'public','pg_temp'
+AS $
+BEGIN
+  IF NEW.conservar_ingreso_anulacion IS TRUE
+     AND current_setting('app.allow_financial_annulment',true) IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'El tratamiento financiero de una anulación solo puede cambiarse mediante la operación autorizada.';
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.proteger_flag_ingreso_anulacion() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS trg_proteger_flag_ingreso_anulacion_insert ON public.ventas;
+CREATE TRIGGER trg_proteger_flag_ingreso_anulacion_insert
+BEFORE INSERT ON public.ventas
+FOR EACH ROW EXECUTE FUNCTION public.proteger_flag_ingreso_anulacion();
+DROP TRIGGER IF EXISTS trg_proteger_flag_ingreso_anulacion_update ON public.ventas;
+CREATE TRIGGER trg_proteger_flag_ingreso_anulacion_update
+BEFORE UPDATE OF conservar_ingreso_anulacion ON public.ventas
+FOR EACH ROW EXECUTE FUNCTION public.proteger_flag_ingreso_anulacion();
+
+
 -- asignar_caja_venta ya valida sesión, negocio y caja abierta.
 -- Este trigger duplicado llamaba a una función de pagos sobre la tabla ventas.
 DROP TRIGGER IF EXISTS trg_exigir_caja_venta ON public.ventas;
@@ -742,6 +767,7 @@ BEGIN
     RAISE EXCEPTION 'No se puede anular: esta venta tiene comisiones liquidadas vinculadas a sus detalles.';
   END IF;
 
+  PERFORM set_config('app.allow_financial_annulment','true',true);
   UPDATE public.ventas
   SET estado_venta = 'ANULADA', conservar_ingreso_anulacion = TRUE
   WHERE id = p_venta_id
