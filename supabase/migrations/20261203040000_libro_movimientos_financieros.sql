@@ -262,7 +262,7 @@ BEGIN
   IF TG_OP='INSERT' THEN NEW.fecha_hora := clock_timestamp(); END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.validar_caja_abierta_movimiento() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_exigir_caja_pago_venta ON public.pagos;
 CREATE TRIGGER trg_validar_fuente_pago_venta
@@ -545,7 +545,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.validar_cierre_caja_fuente() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_validar_cierre_caja_fuente ON public.cajas;
 CREATE TRIGGER trg_validar_cierre_caja_fuente
