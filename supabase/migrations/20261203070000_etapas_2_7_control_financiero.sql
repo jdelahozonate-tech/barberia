@@ -8,8 +8,13 @@ LANGUAGE plpgsql
 SET search_path TO 'public','pg_temp'
 AS $
 BEGIN
-  IF NEW.conservar_ingreso_anulacion IS TRUE
-     AND current_setting('app.allow_financial_annulment',true) IS DISTINCT FROM 'true' THEN
+  IF TG_OP='INSERT' THEN
+    IF NEW.conservar_ingreso_anulacion IS TRUE
+       AND current_setting('app.allow_financial_annulment',true) IS DISTINCT FROM 'true' THEN
+      RAISE EXCEPTION 'El tratamiento financiero de una anulación solo puede cambiarse mediante la operación autorizada.';
+    END IF;
+  ELSIF NEW.conservar_ingreso_anulacion IS DISTINCT FROM OLD.conservar_ingreso_anulacion
+        AND current_setting('app.allow_financial_annulment',true) IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'El tratamiento financiero de una anulación solo puede cambiarse mediante la operación autorizada.';
   END IF;
   RETURN NEW;
