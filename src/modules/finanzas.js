@@ -19,7 +19,7 @@ async function caja(){
   return;
  }
  const[rp,rg,rc]=await Promise.all([
-  sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,cuentas(nombre,detalle),ventas(estado_venta,clientes(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO').gte('fecha_hora',cj.fecha_apertura).order('fecha_hora',{ascending:false}),
+  sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,cuentas(nombre,detalle),ventas(estado_venta,conservar_ingreso_anulacion,clientes(nombre))').eq('negocio_id',nid).eq('estado_pago','REGISTRADO').gte('fecha_hora',cj.fecha_apertura).order('fecha_hora',{ascending:false}),
   sb.from('gastos').select('*').eq('negocio_id',nid).eq('caja_id',cj.id).eq('estado_gasto','REGISTRADO').order('fecha_hora',{ascending:false}),
   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago,compra_id').eq('negocio_id',nid).eq('caja_id',cj.id).order('fecha_pago',{ascending:false})
  ]);
@@ -27,7 +27,7 @@ async function caja(){
  if(rg.error)return toast('No fue posible cargar los gastos de caja: '+rg.error.message,true);
  if(rc.error)return toast('No fue posible consultar los pagos de compras: '+rc.error.message,true);
  const pg=rp.data||[],gs=rg.data||[],pc=rc.data||[];
- const ingresos=pg;
+ const ingresos=pg.filter(p=>p.ventas?.estado_venta!=='ANULADA'||p.ventas?.conservar_ingreso_anulacion===true);
  const por={};ingresos.forEach(p=>por[p.metodo_pago]=(por[p.metodo_pago]||0)+Number(p.valor_pago));
  const suma=(arr,key)=>arr.reduce((s,x)=>s+Number(x[key]||0),0);
  const totalIngresos=suma(ingresos,'valor_pago'),totalGastos=suma(gs,'valor'),totalCompras=suma(pc,'valor_pago');
