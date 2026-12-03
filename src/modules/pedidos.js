@@ -1,7 +1,6 @@
 // Módulo de pedidos de compra realizados por la barbería a sus proveedores.
 export function crearModuloPedidos(deps) {
  const { $, dlg, sb, S, esc, dinero, toast } = deps;
- const METODOS=['EFECTIVO','TRANSFERENCIA'];
  const admin=()=>['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol);
  const nid=()=>S.perfil.negocio_id;
  const zona=()=>S.negocio?.zona_horaria||'America/Bogota';
