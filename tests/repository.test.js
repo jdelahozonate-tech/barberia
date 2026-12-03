@@ -1026,6 +1026,11 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(fuentes, /registrar_anticipo_barbero_fuente/);
   assert.match(fuentes, /registrar_abono_liquidacion_barbero_fuente/);
   assert.match(cuentas, /trasladar_dinero_cuenta/);
+  assert.match(cuentas, /Trasladar dinero a Nequi/);
+  assert.match(cuentas, /p_cuenta_destino:nequi\.id/);
+  assert.doesNotMatch(cuentas.slice(cuentas.indexOf('function formTraslado('), cuentas.indexOf('function formRetiro(')), /id="tr-d"/);
+  assert.match(sql, /v_origen\.tipo<>'EFECTIVO' OR v_destino\.tipo<>'NEQUI'/);
+  assert.match(sql, /Los traslados solo pueden salir de Efectivo oficina y entrar a Nequi/);
   assert.doesNotMatch(cuentas, /unicaDe/);
   assert.match(cuentas, /pendiente de conciliación histórica/);
   assert.match(cuentas, /data-conciliar/);
