@@ -116,15 +116,15 @@ export function crearModuloCuentas(deps) {
   };
  }
  function formTraslado(cuentas){
-  if(cuentas.length<2)return toast('Se necesitan las dos cuentas activas para trasladar dinero.',true);
-  const opciones=cuentas.map(c=>'<option value="'+c.id+'">'+esc(c.nombre)+'</option>').join('');
-  dlg.innerHTML='<form id="df"><h2>Trasladar dinero</h2><p class="mute">Un traslado mueve dinero entre cuentas; no se registra como gasto.</p><label>Cuenta de origen<select id="tr-o">'+opciones+'</select></label><label>Cuenta de destino<select id="tr-d">'+opciones+'</select></label><label>Valor<input id="tr-v" type="number" min="1" step="1" required></label><label>Motivo<input id="tr-m" maxlength="180" required></label><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Confirmar traslado</button></div></form>';
+  const origenCuenta=cuentas.find(c=>c.tipo==='EFECTIVO'),nequi=cuentas.find(c=>c.tipo==='NEQUI');
+  if(!origenCuenta||!nequi)return toast('Para trasladar dinero necesitas Efectivo oficina y Nequi activos.',true);
+  dlg.innerHTML='<form id="df"><h2>Trasladar dinero a Nequi</h2><p class="mute">Todos los traslados se reciben en Nequi. El movimiento sale de Efectivo oficina y no se registra como gasto.</p><label>Cuenta de origen<input value="'+esc(origenCuenta.nombre)+'" disabled></label><label>Cuenta de destino<input value="'+esc(nequi.nombre)+'" disabled></label><label>Valor<input id="tr-v" type="number" min="1" step="1" required></label><label>Motivo<input id="tr-m" maxlength="180" required></label><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Confirmar traslado a Nequi</button></div></form>';
   dlg.showModal();$('#cx').onclick=()=>dlg.close();let guardando=false;
-  $('#df').onsubmit=async e=>{e.preventDefault();if(guardando)return;const origen=$('#tr-o').value,destino=$('#tr-d').value,valor=Number($('#tr-v').value),motivo=$('#tr-m').value.trim();
-   if(origen===destino)return toast('Selecciona cuentas diferentes.',true);if(!(valor>0)||motivo.length<3)return toast('Revisa el valor y el motivo del traslado.',true);
+  $('#df').onsubmit=async e=>{e.preventDefault();if(guardando)return;const valor=Number($('#tr-v').value),motivo=$('#tr-m').value.trim();
+   if(!(valor>0)||motivo.length<3)return toast('Revisa el valor y el motivo del traslado.',true);
    guardando=true;const b=e.target.querySelector('button[type="submit"],button:not([type])');if(b)b.disabled=true;
-   const{error}=await sb.rpc('trasladar_dinero_cuenta',{p_cuenta_origen:origen,p_cuenta_destino:destino,p_valor:valor,p_motivo:motivo});
-   if(error){guardando=false;if(b)b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Traslado registrado');cuentas();
+   const{error}=await sb.rpc('trasladar_dinero_cuenta',{p_cuenta_origen:origenCuenta.id,p_cuenta_destino:nequi.id,p_valor:valor,p_motivo:motivo});
+   if(error){guardando=false;if(b)b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Traslado registrado en Nequi');cuentas();
   };
  }
  function formRetiro(c,saldo){
