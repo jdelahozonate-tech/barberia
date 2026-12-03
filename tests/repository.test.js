@@ -78,6 +78,7 @@ test('Agenda bloquea citas y reprogramaciones con fecha u hora pasada', () => {
 
 test('Ventas genera y comparte el comprobante como imagen JPG, no como PDF', () => {
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  const catalogos = readFileSync(resolve(root, 'src/config/catalogos.js'), 'utf8');
   assert.match(ventas, /Registrar saldo pendiente \(fiado\)/);
   assert.match(ventas, /async function generarImagenComprobante/);
   assert.match(ventas, /async function cargarLogoComprobante/);
@@ -1008,4 +1009,5 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(finanzas, /registrar_anticipo_barbero_fuente/);
   assert.match(finanzas, /registrar_abono_liquidacion_barbero_fuente/);
   assert.match(ventas, /Transferencia · Nequi/);
+  assert.match(catalogos, /cuentas:\{t:'Cuentas de recaudo',uno:'cuenta',w:\[\]/);
 });
