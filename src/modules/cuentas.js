@@ -37,7 +37,7 @@ export function crearModuloCuentas(deps) {
   const M=Object.fromEntries(lista.map(c=>[c.id,movimientos(c,pagos,gastos,compras,false,cajas,traslados)]));
   const activas=lista.filter(c=>c.estado==='ACTIVO'),total=activas.reduce((t,c)=>t+M[c.id].saldo,0);
   const kpi=(t,v,cl)=>`<div class="ct-kpi"><small>${t}</small><strong${cl?` class="${cl}"`:''}>${dinero(v)}</strong></div>`;
-  const tarjeta=c=>{const m=M[c.id],sin=!c.fecha_saldo_inicial,salidas=c.tipo==='EFECTIVO'||unicaDe(c);
+  const tarjeta=c=>{const m=M[c.id],sin=!c.fecha_saldo_inicial,salidas=true;
    return `<article class="ct-card${c.estado==='ACTIVO'?'':' off'}"><div class="ct-card-top"><span class="ct-ico t-${esc(c.tipo)}">${ICO[c.tipo]||'◎'}</span><div class="ct-id"><strong>${esc(c.nombre)}</strong><small>${esc(c.detalle||'Sin detalle')}</small></div><span class="ct-badge">${c.estado==='ACTIVO'?(TIPOS[c.tipo]||'Otra cuenta'):'Inactiva'}</span></div>
    <div class="ct-balance"><small>Saldo actual</small><strong>${dinero(m.saldo)}</strong>${c.tipo==='EFECTIVO'&&abierta?`<small>Caja abierta: ${enCaja===null?'—':dinero(enCaja)} en el cajón. Entra a esta cuenta cuando se cierre la caja.</small>`:''}</div>
    <dl class="ct-stats"><div><dt>Saldo inicial</dt><dd>${dinero(c.saldo_inicial||0)}</dd><small>${sin?'Sin registrar':esc(c.fecha_saldo_inicial)}</small></div><div><dt>Entradas</dt><dd class="in">${dinero(m.ingresos)}</dd></div><div><dt>Salidas</dt><dd class="out">${salidas?dinero(m.salidas):'—'}</dd></div></dl>
