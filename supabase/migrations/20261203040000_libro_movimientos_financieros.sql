@@ -399,6 +399,32 @@ BEGIN
 END;
 $;
 
+-- Serializa el cierre con los retiros y pagos desde Efectivo oficina.
+CREATE OR REPLACE FUNCTION public.validar_cierre_caja_fuente()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','pg_temp'
+AS $
+DECLARE
+  v_cuenta uuid;
+BEGIN
+  IF OLD.estado_caja='ABIERTA' AND NEW.estado_caja='CERRADA' THEN
+    IF NEW.efectivo_contado IS NULL OR NEW.efectivo_contado<0 THEN
+      RAISE EXCEPTION 'El efectivo contado debe ser cero o mayor.';
+    END IF;
+    SELECT id INTO v_cuenta FROM public.cuentas
+     WHERE negocio_id=NEW.negocio_id AND tipo='EFECTIVO' AND estado='ACTIVO'
+     ORDER BY id LIMIT 1 FOR UPDATE;
+    IF v_cuenta IS NULL THEN RAISE EXCEPTION 'No existe Efectivo oficina activo.'; END IF;
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.validar_cierre_caja_fuente() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_validar_cierre_caja_fuente ON public.cajas;
+CREATE TRIGGER trg_validar_cierre_caja_fuente
+BEFORE UPDATE OF estado_caja,efectivo_contado ON public.cajas
+FOR EACH ROW EXECUTE FUNCTION public.validar_cierre_caja_fuente();
+
 -- Una sola cuenta activa por tipo para evitar saldos ambiguos.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_cuentas_activas_efectivo_nequi
 ON public.cuentas(negocio_id,tipo)
