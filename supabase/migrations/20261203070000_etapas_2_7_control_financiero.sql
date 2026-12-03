@@ -568,7 +568,8 @@ BEGIN
   v := c.saldo_inicial
     + COALESCE((SELECT sum(p.valor_pago) FROM public.pagos p JOIN public.ventas v2 ON v2.id=p.venta_id
         WHERE p.negocio_id=v_neg AND p.estado_pago='REGISTRADO' AND p.metodo_pago='EFECTIVO'
-          AND p.fecha_hora>=c.fecha_apertura),0)
+          AND p.fecha_hora>=c.fecha_apertura
+          AND (v2.estado_venta<>'ANULADA' OR v2.conservar_ingreso_anulacion IS TRUE)),0)
     - COALESCE((SELECT sum(g.valor) FROM public.gastos g
         WHERE g.negocio_id=v_neg AND g.caja_id=c.id AND g.estado_gasto='REGISTRADO' AND g.metodo_pago='EFECTIVO'),0)
     - COALESCE((SELECT sum(pc.valor_pago) FROM public.pagos_compras_inventario pc
@@ -644,7 +645,8 @@ BEGIN
       + COALESCE((SELECT sum(p.valor_pago) FROM public.pagos p
           JOIN public.ventas v ON v.id=p.venta_id AND v.negocio_id=p.negocio_id
           WHERE p.negocio_id=v_negocio AND p.estado_pago='REGISTRADO'
-            AND p.cuenta_id=v_cuenta.id AND p.fecha_hora>=v_desde),0)
+            AND p.cuenta_id=v_cuenta.id AND p.fecha_hora>=v_desde
+            AND (v.estado_venta<>'ANULADA' OR v.conservar_ingreso_anulacion IS TRUE)),0)
       - COALESCE((SELECT sum(g.valor) FROM public.gastos g
           WHERE g.negocio_id=v_negocio AND g.cuenta_id=v_cuenta.id
             AND g.estado_gasto='REGISTRADO' AND g.fecha_hora>=v_desde),0)
