@@ -757,7 +757,7 @@ test('el cobro de citas marca ATENDIDA y permite productos y servicios adicional
   assert.match(transacciones, /UPDATE public\.citas SET estado='ATENDIDA'/);
   assert.match(ventas, /tipo==='SERVICIOS'\?x\.k\.startsWith\('s:'\):true/);
   assert.match(ventas, /class="btn sec rm" aria-label="Quitar ítem"/);
-  assert.match(ventas, /trg_salida_inventario|tipo_item:s\?'SERVICIO':'PRODUCTO'/);
+  assert.match(transacciones, /INSERT INTO public\\.detalle_ventas/);
   assert.match(ventas, /data-filtro-ventas="HOY"/);
   assert.match(ventas, /data-filtro-ventas="SEMANA"/);
   assert.match(ventas, /data-filtro-ventas="MES"/);
@@ -1078,8 +1078,8 @@ test('las anulaciones no borran los cobros del saldo financiero; el reembolso se
   const cuentas = readFileSync(resolve(root, 'src/modules/cuentas.js'), 'utf8');
   const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
-  assert.doesNotMatch(cuentas, /estado_venta!=='ANULADA'/);
-  assert.doesNotMatch(finanzas, /estado_venta!=='ANULADA'/);
+  assert.ok(cuentas.includes('p.ventas?.conservar_ingreso_anulacion===true'));
+  assert.ok(finanzas.includes('p.ventas?.conservar_ingreso_anulacion===true'));
   assert.match(sql, /Una anulación revierte inventario, no borra el dinero recibido/);
   assert.doesNotMatch(sql, /v2\.estado_venta<>'ANULADA'/);
   assert.doesNotMatch(sql, /v\.estado_venta<>'ANULADA' AND p\.cuenta_id/);
