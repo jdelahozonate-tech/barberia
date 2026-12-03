@@ -28,6 +28,27 @@ REVOKE ALL ON TABLE public.traslados_cuentas FROM PUBLIC, anon;
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.traslados_cuentas FROM authenticated;
 GRANT SELECT ON TABLE public.traslados_cuentas TO authenticated;
 
+CREATE TABLE IF NOT EXISTS public.conciliaciones_cuentas (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  negocio_id uuid NOT NULL REFERENCES public.negocios(id),
+  cuenta_id uuid NOT NULL REFERENCES public.cuentas(id),
+  saldo_verificado numeric(14,2) NOT NULL CHECK (saldo_verificado>=0),
+  fecha_corte timestamptz NOT NULL DEFAULT clock_timestamp(),
+  motivo text NOT NULL CHECK (length(btrim(motivo))>=3),
+  usuario_registro uuid REFERENCES public.perfiles(id),
+  creado_en timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_conciliaciones_cuentas_fecha
+  ON public.conciliaciones_cuentas(negocio_id,cuenta_id,fecha_corte DESC);
+ALTER TABLE public.conciliaciones_cuentas ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS conciliaciones_cuentas_lectura ON public.conciliaciones_cuentas;
+CREATE POLICY conciliaciones_cuentas_lectura ON public.conciliaciones_cuentas
+  FOR SELECT USING (negocio_id=public.mi_negocio()
+    AND public.mi_rol() IN ('ADMINISTRADOR','SUPERVISOR'));
+REVOKE ALL ON TABLE public.conciliaciones_cuentas FROM PUBLIC, anon;
+REVOKE INSERT,UPDATE,DELETE ON TABLE public.conciliaciones_cuentas FROM authenticated;
+GRANT SELECT ON TABLE public.conciliaciones_cuentas TO authenticated;
+
 -- Renombra únicamente las cuentas maestras; conserva sus identificadores e historial.
 UPDATE public.cuentas SET nombre='Efectivo oficina'
 WHERE tipo='EFECTIVO' AND nombre IS DISTINCT FROM 'Efectivo oficina';
@@ -43,7 +64,11 @@ DECLARE
   v_negocio uuid := public.mi_negocio();
   v_cuenta public.cuentas%ROWTYPE;
   v_desde timestamptz;
+  v_saldo_base numeric(14,2);
   v_saldo numeric(14,2);
+  v_fecha_corte timestamptz;
+  v_saldo_verificado numeric(14,2);
+  v_conciliada boolean := false;
 BEGIN
   IF auth.uid() IS NULL OR v_negocio IS NULL THEN
     RAISE EXCEPTION 'Sesión o negocio no válido.';
@@ -51,11 +76,38 @@ BEGIN
   SELECT * INTO v_cuenta FROM public.cuentas
    WHERE id=p_cuenta_id AND negocio_id=v_negocio AND estado='ACTIVO';
   IF NOT FOUND THEN RAISE EXCEPTION 'La cuenta no existe o está inactiva.'; END IF;
-  v_desde := CASE WHEN v_cuenta.fecha_saldo_inicial IS NULL THEN '-infinity'::timestamptz
-    ELSE (v_cuenta.fecha_saldo_inicial::timestamp AT TIME ZONE 'America/Bogota') END;
+
+  SELECT fecha_corte,saldo_verificado INTO v_fecha_corte,v_saldo_verificado
+  FROM public.conciliaciones_cuentas
+  WHERE negocio_id=v_negocio AND cuenta_id=v_cuenta.id
+  ORDER BY fecha_corte DESC,creado_en DESC LIMIT 1;
+  IF FOUND THEN
+    v_conciliada := true;
+    v_desde := v_fecha_corte;
+    v_saldo_base := v_saldo_verificado;
+  ELSE
+    v_desde := CASE WHEN v_cuenta.fecha_saldo_inicial IS NULL THEN '-infinity'::timestamptz
+      ELSE (v_cuenta.fecha_saldo_inicial::timestamp AT TIME ZONE 'America/Bogota') END;
+    v_saldo_base := COALESCE(v_cuenta.saldo_inicial,0);
+  END IF;
+
+  -- Sin corte verificado, los egresos históricos sin fuente impiden usar Nequi como saldo disponible.
+  IF v_cuenta.tipo='NEQUI' AND NOT v_conciliada AND EXISTS (
+    SELECT 1 FROM public.gastos g
+     WHERE g.negocio_id=v_negocio AND g.cuenta_id IS NULL
+       AND (g.metodo_pago<>'EFECTIVO' OR g.caja_id IS NULL)
+       AND g.estado_gasto='REGISTRADO' AND g.fecha_hora>=v_desde
+    UNION ALL
+    SELECT 1 FROM public.pagos_compras_inventario pc
+     WHERE pc.negocio_id=v_negocio AND pc.cuenta_id IS NULL
+       AND (pc.metodo_pago<>'EFECTIVO' OR pc.caja_id IS NULL)
+       AND pc.fecha_pago>=v_desde
+  ) THEN
+    RETURN 0;
+  END IF;
 
   IF v_cuenta.tipo='EFECTIVO' THEN
-    v_saldo := COALESCE(v_cuenta.saldo_inicial,0)
+    v_saldo := v_saldo_base
       + COALESCE((SELECT sum(CASE WHEN k.estado_caja='CERRADA'
           THEN COALESCE(k.efectivo_contado,0) ELSE 0 END - k.saldo_inicial)
           FROM public.cajas k
@@ -67,7 +119,7 @@ BEGIN
           WHERE pc.negocio_id=v_negocio AND pc.cuenta_id=v_cuenta.id
             AND pc.caja_id IS NULL AND pc.fecha_pago>=v_desde),0);
   ELSE
-    v_saldo := COALESCE(v_cuenta.saldo_inicial,0)
+    v_saldo := v_saldo_base
       + COALESCE((SELECT sum(p.valor_pago) FROM public.pagos p
           JOIN public.ventas v ON v.id=p.venta_id AND v.negocio_id=p.negocio_id
           WHERE p.negocio_id=v_negocio AND p.estado_pago='REGISTRADO'
@@ -232,6 +284,46 @@ DROP TRIGGER IF EXISTS trg_proteger_fuente_pago_venta ON public.pagos;
 CREATE TRIGGER trg_proteger_fuente_pago_venta
 BEFORE UPDATE OF metodo_pago,cuenta_id ON public.pagos
 FOR EACH ROW EXECUTE FUNCTION public.proteger_fuente_pago_venta();
+
+CREATE OR REPLACE FUNCTION public.conciliar_cuenta(
+  p_cuenta_id uuid,p_saldo_verificado numeric,p_motivo text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','pg_temp'
+AS $
+DECLARE
+  v_negocio uuid := public.mi_negocio();
+  v_cuenta public.cuentas%ROWTYPE;
+  v_id uuid;
+BEGIN
+  IF auth.uid() IS NULL OR v_negocio IS NULL
+     OR COALESCE(public.mi_rol(),'') NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN
+    RAISE EXCEPTION 'No tienes permisos para conciliar cuentas.';
+  END IF;
+  IF p_saldo_verificado IS NULL OR p_saldo_verificado<0
+     OR p_saldo_verificado::text IN ('NaN','Infinity','-Infinity') THEN
+    RAISE EXCEPTION 'El saldo verificado debe ser cero o mayor.';
+  END IF;
+  IF length(btrim(COALESCE(p_motivo,'')))<3 THEN
+    RAISE EXCEPTION 'Escribe el motivo de la conciliación.';
+  END IF;
+  SELECT * INTO v_cuenta FROM public.cuentas
+   WHERE id=p_cuenta_id AND negocio_id=v_negocio AND estado='ACTIVO'
+     AND tipo IN ('EFECTIVO','NEQUI') FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La cuenta seleccionada no es válida.'; END IF;
+  IF v_cuenta.tipo='EFECTIVO' AND EXISTS (
+    SELECT 1 FROM public.cajas WHERE negocio_id=v_negocio AND estado_caja='ABIERTA'
+  ) THEN
+    RAISE EXCEPTION 'Cierra la caja del turno antes de conciliar Efectivo oficina.';
+  END IF;
+  INSERT INTO public.conciliaciones_cuentas(negocio_id,cuenta_id,saldo_verificado,fecha_corte,motivo,usuario_registro)
+  VALUES(v_negocio,v_cuenta.id,p_saldo_verificado,clock_timestamp(),btrim(p_motivo),auth.uid())
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('conciliacion_id',v_id,'cuenta',v_cuenta.nombre,'saldo_verificado',p_saldo_verificado);
+END;
+$;
+REVOKE ALL ON FUNCTION public.conciliar_cuenta(uuid,numeric,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.conciliar_cuenta(uuid,numeric,text) TO authenticated;
 
 -- Los gastos nuevos deben identificar una fuente. Los registros anteriores no se reasignan.
 CREATE OR REPLACE FUNCTION public.validar_origen_gasto()
