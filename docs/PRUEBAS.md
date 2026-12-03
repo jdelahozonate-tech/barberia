@@ -145,7 +145,7 @@ Ventas y abonos usan operaciones transaccionales: cabecera, detalle, pagos, inve
 
 Los pagos a proveedores y las liquidaciones/anticipos usan funciones con fuente explícita (CAJA, OFICINA, NEQUI). Las migraciones de pagos por fuente se instalaron y verificaron en Supabase.
 
-La anulación devuelve inventario mediante el trigger existente y conserva el historial. La devolución de dinero al cliente no se ejecuta automáticamente: debe registrarse como egreso desde la fuente real. Antes de automatizarla debe definirse si se permiten devoluciones parciales y qué autorización exigen.
+La anulación devuelve inventario mediante el trigger existente y conserva el historial. El cobro original permanece en el saldo financiero porque el dinero sí ingresó; si se devuelve dinero al cliente, se registra por separado como egreso desde la fuente real (Caja, Efectivo oficina o Nequi), con el número de venta en la observación. Así no se elimina el ingreso y no se duplica el efecto del reembolso. La automatización de reembolsos parciales queda pendiente de definir autorizaciones y límites.
 
 Pruebas manuales pendientes para certificar el cierre integral:
 - Apertura con saldo suficiente, saldo insuficiente y doble apertura simultánea.
