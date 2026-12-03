@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v47/);
+  assert.match(sw, /barberia-v48/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v47/);
+  assert.match(sw, /barberia-v48/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v47/);
+  assert.match(sw, /barberia-v48/);
 });
 
 
@@ -1041,4 +1041,30 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(ventas, /Transferencia · Nequi/);
   assert.doesNotMatch(ventas, /DAVIPLATA|TARJETA/);
   assert.match(catalogos, /cuentas:\{t:'Cuentas de recaudo',uno:'cuenta',w:\[\]/);
+});
+
+
+test('apertura y cierre de caja usan RPC transaccionales del backend', () => {
+  const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.match(finanzas, /sb\.rpc\('abrir_caja_transaccional'/);
+  assert.match(finanzas, /sb\.rpc\('cerrar_caja_transaccional'/);
+  assert.doesNotMatch(finanzas, /from\('cajas'\)\.insert\(/);
+  assert.doesNotMatch(finanzas, /from\('cajas'\)\.update\(/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.abrir_caja_transaccional/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.cerrar_caja_transaccional/);
+  assert.match(sql, /Los movimientos cambiaron mientras preparabas el cierre/);
+});
+
+test('ventas y abonos se registran con RPC y solo admiten efectivo o Nequi', () => {
+  const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
+  assert.match(ventas, /sb\.rpc\('registrar_venta_transaccional'/);
+  assert.match(ventas, /sb\.rpc\('registrar_abono_venta_transaccional'/);
+  assert.doesNotMatch(ventas, /from\('detalle_ventas'\)\.insert\(/);
+  assert.doesNotMatch(ventas, /from\('pagos'\)\.insert\(/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.registrar_venta_transaccional/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.registrar_abono_venta_transaccional/);
+  assert.match(sql, /'EFECTIVO','TRANSFERENCIA','NEQUI'/);
+  assert.match(sql, /DROP TRIGGER IF EXISTS trg_exigir_caja_venta ON public\.ventas/);
 });
