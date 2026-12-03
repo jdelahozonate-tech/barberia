@@ -1104,8 +1104,8 @@ test('las anulaciones nuevas conservan el recaudo; el histórico mantiene el tra
   const inicio = readFileSync(resolve(root, 'src/modules/inicio.js'), 'utf8');
   assert.match(sql, /conservar_ingreso_anulacion boolean NOT NULL DEFAULT false/);
   assert.match(sql, /conservar_ingreso_anulacion = TRUE/);
-  assert.match(sql, /v2\\.conservar_ingreso_anulacion IS TRUE/);
-  assert.match(sql, /v\\.conservar_ingreso_anulacion IS TRUE/);
+  assert.match(sql, /v2\.conservar_ingreso_anulacion IS TRUE/);
+  assert.match(sql, /v\.conservar_ingreso_anulacion IS TRUE/);
   assert.match(cuentas, /conservar_ingreso_anulacion===true/);
   assert.match(finanzas, /conservar_ingreso_anulacion===true/);
   assert.match(inicio, /conservar_ingreso_anulacion===true/);
