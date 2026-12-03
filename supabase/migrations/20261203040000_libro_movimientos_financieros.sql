@@ -20,11 +20,13 @@ CREATE INDEX IF NOT EXISTS idx_traslados_cuentas_negocio_fecha
   ON public.traslados_cuentas(negocio_id, fecha_hora DESC);
 ALTER TABLE public.traslados_cuentas ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS traslados_cuentas_admin ON public.traslados_cuentas;
-CREATE POLICY traslados_cuentas_admin ON public.traslados_cuentas
-  FOR ALL USING (negocio_id = public.mi_negocio()
-    AND public.mi_rol() IN ('ADMINISTRADOR','SUPERVISOR'))
-  WITH CHECK (negocio_id = public.mi_negocio()
+DROP POLICY IF EXISTS traslados_cuentas_lectura ON public.traslados_cuentas;
+CREATE POLICY traslados_cuentas_lectura ON public.traslados_cuentas
+  FOR SELECT USING (negocio_id = public.mi_negocio()
     AND public.mi_rol() IN ('ADMINISTRADOR','SUPERVISOR'));
+REVOKE ALL ON TABLE public.traslados_cuentas FROM PUBLIC, anon;
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.traslados_cuentas FROM authenticated;
+GRANT SELECT ON TABLE public.traslados_cuentas TO authenticated;
 
 -- Renombra únicamente las cuentas maestras; conserva sus identificadores e historial.
 UPDATE public.cuentas SET nombre='Efectivo oficina'
