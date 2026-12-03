@@ -757,7 +757,7 @@ test('el cobro de citas marca ATENDIDA y permite productos y servicios adicional
   assert.match(transacciones, /UPDATE public\.citas SET estado='ATENDIDA'/);
   assert.match(ventas, /tipo==='SERVICIOS'\?x\.k\.startsWith\('s:'\):true/);
   assert.match(ventas, /class="btn sec rm" aria-label="Quitar ítem"/);
-  assert.match(transacciones, /INSERT INTO public\\.detalle_ventas/);
+  assert.match(transacciones, /INSERT INTO public\.detalle_ventas/);
   assert.match(ventas, /data-filtro-ventas="HOY"/);
   assert.match(ventas, /data-filtro-ventas="SEMANA"/);
   assert.match(ventas, /data-filtro-ventas="MES"/);
