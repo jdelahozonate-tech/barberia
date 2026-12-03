@@ -822,6 +822,7 @@ test('Caja permite consultar historial por fechas, ver balances y exportar movim
 
 test('Caja presenta un panel estructurado de ingresos, egresos, arqueo e historial', () => {
   const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  const transacciones = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
   const index = readFileSync(resolve(root, 'index.html'), 'utf8');
   assert.match(finanzas, /cash-shell/);
   assert.match(finanzas, /cash-metrics/);
@@ -834,8 +835,9 @@ test('Caja presenta un panel estructurado de ingresos, egresos, arqueo e histori
   assert.match(finanzas, /Efectivo contado físicamente/);
   assert.match(finanzas, /\.eq\('caja_id',cj\.id\)/);
   assert.match(finanzas, /const esp=Number\(cj\.saldo_inicial\)\+\(por\.EFECTIVO\|\|0\)-gEf-cEf/);
-  assert.match(finanzas, /estado_caja:'CERRADA'/);
-  assert.match(finanzas, /diferencia:n-esp/);
+  assert.match(finanzas, /sb\\.rpc\\('cerrar_caja_transaccional'/);
+  assert.match(transacciones, /estado_caja='CERRADA'/);
+  assert.match(transacciones, /diferencia=v_diferencia/);
   assert.match(index, /\.cash-shell/);
   assert.match(index, /@media\(max-width:760px\)[\s\S]*?\.cash-metrics/);
 });
