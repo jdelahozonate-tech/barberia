@@ -169,6 +169,8 @@ DECLARE
   v_saldo numeric;
   v_caja uuid;
 BEGIN
+  IF NEW.metodo_pago NOT IN ('EFECTIVO','TRANSFERENCIA','NEQUI') THEN RAISE EXCEPTION 'Método de pago no permitido.'; END IF;
+  IF NEW.caja_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.cajas c WHERE c.id=NEW.caja_id AND c.negocio_id=NEW.negocio_id AND c.estado_caja='ABIERTA') THEN RAISE EXCEPTION 'La caja indicada no está abierta.'; END IF;
   IF NEW.negocio_id IS NULL OR NEW.valor IS NULL OR NEW.valor<=0 THEN
     RAISE EXCEPTION 'El gasto debe tener negocio y valor positivo.';
   END IF;
@@ -230,6 +232,8 @@ DECLARE
   v_saldo numeric;
   v_caja uuid;
 BEGIN
+  IF NEW.metodo_pago NOT IN ('EFECTIVO','TRANSFERENCIA','NEQUI') THEN RAISE EXCEPTION 'Método de pago no permitido.'; END IF;
+  IF NEW.caja_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.cajas c WHERE c.id=NEW.caja_id AND c.negocio_id=NEW.negocio_id AND c.estado_caja='ABIERTA') THEN RAISE EXCEPTION 'La caja indicada no está abierta.'; END IF;
   IF NEW.metodo_pago='EFECTIVO' AND NEW.caja_id IS NOT NULL THEN
     SELECT id INTO v_caja FROM public.cajas
      WHERE id=NEW.caja_id AND negocio_id=NEW.negocio_id AND estado_caja='ABIERTA'
