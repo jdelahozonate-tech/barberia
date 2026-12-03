@@ -68,7 +68,7 @@ function crearModuloInicioCompleto(deps) {
   const fuentes=[
    ['ventas',q('ventas','id,descuento,fecha_hora,total_venta,estado_venta,barbero_id').neq('estado_venta','ANULADA').gte('fecha_hora',A).lt('fecha_hora',B).order('fecha_hora')],
    ['detalles',q('detalle_ventas','tipo_item,descripcion,cantidad,subtotal,costo_unitario,comision_generada,ventas!inner(estado_venta,fecha_hora,barbero_id,barberos(nombre))').neq('ventas.estado_venta','ANULADA').gte('ventas.fecha_hora',A).lt('ventas.fecha_hora',B).order('id')],
-   ['pagos',q('pagos','valor_pago,metodo_pago,fecha_hora,cuentas(nombre),ventas!inner(estado_venta,barbero_id)').eq('estado_pago','REGISTRADO').gte('fecha_hora',A).lt('fecha_hora',B).order('id')],
+   ['pagos',q('pagos','valor_pago,metodo_pago,fecha_hora,cuentas(nombre),ventas!inner(estado_venta,conservar_ingreso_anulacion,barbero_id)').eq('estado_pago','REGISTRADO').gte('fecha_hora',A).lt('fecha_hora',B).order('id')],
    ['gastos',q('gastos','categoria_gasto,descripcion,valor,metodo_pago,estado_gasto,fecha_hora').eq('estado_gasto','REGISTRADO').gte('fecha_hora',A).lt('fecha_hora',B).order('id')],
    ['citas',q('citas','inicio,estado,barbero_id,barberos(nombre),clientes(nombre)').gte('inicio',A).lt('inicio',B).order('inicio')],
    ['hoy',q('citas','inicio,estado,barbero_id,barberos(nombre),clientes(nombre)').gte('inicio',hoy.toISOString()).lt('inicio',manana.toISOString()).order('inicio')],
@@ -81,7 +81,7 @@ function crearModuloInicioCompleto(deps) {
   const fallo=respuestas.find(x=>x.error);if(fallo){main.innerHTML='<div class="dp-progress">No se pudo cargar el panel: '+esc(fallo.error.message)+'</div>';return}
   let etapa='calculando indicadores';
   try{
-   const[V0,D0,P0,G0,C0,CT0,B0,ST0,O0]=respuestas.map(x=>x.data||[]),sel=S.barberoDash||'todos';
+   const[V0,D0,Praw,G0,C0,CT0,B0,ST0,O0]=respuestas.map(x=>x.data||[]),P0=Praw.filter(x=>x.ventas?.estado_venta!=='ANULADA'||x.ventas?.conservar_ingreso_anulacion===true),sel=S.barberoDash||'todos';
    const V=sel==='todos'?V0:V0.filter(x=>x.barbero_id===sel),D=sel==='todos'?D0:D0.filter(x=>x.ventas?.barbero_id===sel),P=sel==='todos'?P0:P0.filter(x=>x.ventas?.barbero_id===sel),C=sel==='todos'?C0:C0.filter(x=>x.barbero_id===sel),CT=sel==='todos'?CT0:CT0.filter(x=>x.barbero_id===sel);
    const G=G0.filter(x=>!['COMISIONES','PRODUCTOS','DEVOLUCION_VENTA'].includes(x.categoria_gasto)),neto=suma(V,x=>x.total_venta),descuentos=suma(V,x=>x.descuento),bruto=neto+descuentos,costo=suma(D.filter(x=>x.tipo_item==='PRODUCTO'),x=>Number(x.costo_unitario||0)*Number(x.cantidad||0)),com=suma(D,x=>x.comision_generada),gast=suma(G,x=>x.valor),O=sel==='todos'?O0:[],obsequios=suma(O,x=>Number(x.cantidad||0)*Number(x.costo_unitario||0)),util=neto-costo-com-gast-obsequios,recaudo=suma(P,x=>x.valor_pago),nVentas=V.length,ticket=nVentas?neto/nVentas:0,margen=neto?util/neto*100:0;
    const atendidas=C.filter(x=>x.estado==='ATENDIDA').length,gestion=C.filter(x=>['PENDIENTE','CONFIRMADA'].includes(x.estado)).length,hoyPend=CT.filter(x=>['PENDIENTE','CONFIRMADA'].includes(x.estado)).length,hoyAtend=CT.filter(x=>x.estado==='ATENDIDA').length,activos=B0.filter(x=>x.estado==='ACTIVO').length,bajo=ST0.filter(x=>Number(x.existencias)<=Number(x.stock_minimo));
@@ -251,7 +251,7 @@ async function informe(){
  const fuentes=[
   ['ventas',sb.from('ventas').select('id,descuento,fecha_hora,total_venta').eq('negocio_id',S.perfil.negocio_id).neq('estado_venta','ANULADA').gte('fecha_hora',A).lt('fecha_hora',B).order('id',{ascending:true})],
   ['detalles de ventas',sb.from('detalle_ventas').select('tipo_item,descripcion,cantidad,subtotal,costo_unitario,comision_generada,ventas!inner(estado_venta,fecha_hora,barberos(nombre))').eq('negocio_id',S.perfil.negocio_id).neq('ventas.estado_venta','ANULADA').gte('ventas.fecha_hora',A).lt('ventas.fecha_hora',B).order('id',{ascending:true})],
-  ['pagos',sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,cuentas(nombre),ventas!inner(estado_venta)').eq('negocio_id',S.perfil.negocio_id).eq('estado_pago','REGISTRADO').gte('fecha_hora',A).lt('fecha_hora',B).order('id',{ascending:true})],
+  ['pagos',sb.from('pagos').select('valor_pago,metodo_pago,fecha_hora,cuentas(nombre),ventas!inner(estado_venta,conservar_ingreso_anulacion)').eq('negocio_id',S.perfil.negocio_id).eq('estado_pago','REGISTRADO').gte('fecha_hora',A).lt('fecha_hora',B).order('id',{ascending:true})],
   ['gastos',sb.from('gastos').select('categoria_gasto,descripcion,valor,metodo_pago,estado_gasto,fecha_hora').eq('negocio_id',S.perfil.negocio_id).eq('estado_gasto','REGISTRADO').gte('fecha_hora',A).lt('fecha_hora',B).order('id',{ascending:true})],
   ['citas',sb.from('citas').select('inicio,estado').eq('negocio_id',S.perfil.negocio_id).gte('inicio',A).lt('inicio',B).order('id',{ascending:true})],
   ['obsequios',sb.from('movimientos_inventario').select('cantidad,costo_unitario,fecha_hora').eq('negocio_id',S.perfil.negocio_id).eq('tipo_movimiento','OBSEQUIO').gte('fecha_hora',A).lt('fecha_hora',B).order('id',{ascending:true})]
@@ -276,7 +276,7 @@ async function informe(){
  const panelEtapa=mensaje=>{const panel=$('#inf');if(panel)panel.innerHTML='<p class="empty">'+mensaje+'</p>'};
  panelEtapa('Consultas completas. Validando datos…');
  await new Promise(resolve=>setTimeout(resolve,0));
- const[V,D,P,G,C,O]=respuestas.map(r=>r.data||[]);
+ const[V,D,Praw,G,C,O]=respuestas.map(r=>r.data||[]),P=Praw.filter(x=>x.ventas?.estado_venta!=='ANULADA'||x.ventas?.conservar_ingreso_anulacion===true);
  etapa='calculando ventas, costos y gastos';
  panelEtapa('Calculando ventas, costos y gastos…');
  await new Promise(resolve=>setTimeout(resolve,0));
