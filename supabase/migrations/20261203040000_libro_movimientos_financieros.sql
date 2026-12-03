@@ -125,6 +125,34 @@ GRANT EXECUTE ON FUNCTION public.efectivo_oficina() TO authenticated, service_ro
 REVOKE ALL ON FUNCTION public.saldo_cuentas_digitales() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.saldo_cuentas_digitales() TO authenticated, service_role;
 
+-- Evita reescribir bases y cierres de caja ya registrados.
+CREATE OR REPLACE FUNCTION public.proteger_historial_caja()
+RETURNS trigger LANGUAGE plpgsql
+SET search_path TO 'public','pg_temp'
+AS $
+BEGIN
+  IF NEW.saldo_inicial IS DISTINCT FROM OLD.saldo_inicial THEN
+    RAISE EXCEPTION 'La base de una caja abierta o cerrada no se puede modificar.';
+  END IF;
+  IF OLD.estado_caja='CERRADA' AND (
+    NEW.efectivo_contado IS DISTINCT FROM OLD.efectivo_contado
+    OR NEW.efectivo_esperado IS DISTINCT FROM OLD.efectivo_esperado
+    OR NEW.diferencia IS DISTINCT FROM OLD.diferencia
+    OR NEW.fecha_apertura IS DISTINCT FROM OLD.fecha_apertura
+    OR NEW.fecha_cierre IS DISTINCT FROM OLD.fecha_cierre
+    OR NEW.estado_caja IS DISTINCT FROM OLD.estado_caja
+  ) THEN
+    RAISE EXCEPTION 'El cierre histórico de caja no se puede modificar. Registra un movimiento correctivo.';
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.proteger_historial_caja() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_proteger_historial_caja ON public.cajas;
+CREATE TRIGGER trg_proteger_historial_caja
+BEFORE UPDATE ON public.cajas
+FOR EACH ROW EXECUTE FUNCTION public.proteger_historial_caja();
+
 -- Serializa la apertura de caja con retiros y egresos de Efectivo oficina.
 CREATE OR REPLACE FUNCTION public.validar_base_apertura_caja()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
