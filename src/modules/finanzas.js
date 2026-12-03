@@ -257,7 +257,7 @@ async function saldoDigital(){const{data,error}=await sb.rpc('saldo_cuentas_digi
 async function efectivoDisponible(){const{data,error}=await sb.rpc('efectivo_en_caja');return error||data===null||data===undefined?null:Number(data)}
 async function saldoOficina(){const{data,error}=await sb.rpc('efectivo_oficina');return error||data===null||data===undefined?null:Number(data)}
 function prepararLiquidacion(id,p,cajaAbierta){
- let efectivoCaja=null,saldoOficinaActual=null,saldoNequi=null;
+ let efectivoCaja=null,saldoOficinaActual=null,saldoNequi=null,saldosCargados=false;
  const anticipoDisponible=p.anticipos,neto=Math.max(0,p.t-anticipoDisponible);
  const filas=p.L.slice().sort((a,b)=>new Date(a.ventas.fecha_hora)-new Date(b.ventas.fecha_hora)).map(x=>'<div class="liquidation-detail-row"><span><strong>'+esc(x.descripcion||'Servicio')+'</strong><small>'+new Date(x.ventas.fecha_hora).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+' · '+(x.porcentaje_comision_aplicado||0)+'% · '+Number(x.cantidad||1)+' unidad(es)</small></span><strong>'+dinero(x.comision_generada)+'</strong></div>').join('');
  dlg.innerHTML='<form id="liq-form" class="liquidation-form"><header><span class="liquidation-eyebrow">CIERRE DIARIO</span><h2>Liquidar a '+esc(p.n)+'</h2><p>Selecciona de qué fuente sale cada parte del pago.</p></header>'+
@@ -268,11 +268,11 @@ function prepararLiquidacion(id,p,cajaAbierta){
   '<label>Pago desde Caja del turno<input type="number" id="liq-caja" min="0" step="1" value="0" '+(cajaAbierta?'':'disabled')+'></label><small class="liquidation-hint" id="liq-caja-disp">'+(cajaAbierta?'Consultando efectivo en caja…':'No hay caja abierta')+'</small>'+
   '<label>Pago desde Efectivo oficina<input type="number" id="liq-oficina" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-oficina-disp">Consultando saldo de oficina…</small>'+
   '<label>Pago desde Nequi<input type="number" id="liq-nequi" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-nequi-disp">Consultando saldo de Nequi…</small>'+
-  '<p class="liquidation-hint" id="liq-saldo"></p><div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
+  '<label>Observaciones<textarea id="liq-observaciones" rows="2"></textarea></label><p class="liquidation-hint" id="liq-saldo"></p><div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
  dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();transferenciasLiquidacion(p);
  Promise.all([cajaAbierta?efectivoDisponible():Promise.resolve(0),saldoOficina(),saldoDigital()]).then(([c,o,n])=>{
   if(!dlg.open)return;efectivoCaja=c??0;saldoOficinaActual=o??0;saldoNequi=n??0;
-  $('#liq-caja-disp').textContent='Disponible: '+dinero(efectivoCaja);$('#liq-oficina-disp').textContent='Disponible: '+dinero(saldoOficinaActual);$('#liq-nequi-disp').textContent='Disponible: '+dinero(saldoNequi);calc();
+  $('#liq-caja-disp').textContent='Disponible: '+dinero(efectivoCaja);$('#liq-oficina-disp').textContent='Disponible: '+dinero(saldoOficinaActual);$('#liq-nequi-disp').textContent='Disponible: '+dinero(saldoNequi);saldosCargados=true;calc();
  }).catch(()=>{});
  const calc=()=>{
   const descuento=Number($('#liq-descuento').value)||0,pc=Number($('#liq-caja').value)||0,po=Number($('#liq-oficina').value)||0,pn=Number($('#liq-nequi').value)||0;
@@ -283,6 +283,7 @@ function prepararLiquidacion(id,p,cajaAbierta){
  ['liq-descuento','liq-caja','liq-oficina','liq-nequi'].forEach(id=>$('#'+id).oninput=calc);calc();
  $('#liq-form').onsubmit=async e=>{
   e.preventDefault();const b=$('#liq-guardar');if(b.disabled)return;const x=calc(),motivo=$('#liq-motivo').value.trim();
+  if(!saldosCargados)return toast('Espera a que se consulten los saldos disponibles.',true);
   if(!$('#liq-fecha').value)return toast('Selecciona la fecha de liquidación.',true);
   if(!Number.isFinite(x.descuento)||x.descuento<0||x.descuento>p.t)return toast('El descuento supera el valor disponible.',true);
   if(x.descuento>0&&motivo.length<3)return toast('Indica el motivo del descuento.',true);
