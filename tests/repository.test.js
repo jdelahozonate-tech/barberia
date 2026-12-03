@@ -1005,6 +1005,7 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   const finanzas = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
   const catalogos = readFileSync(resolve(root, 'src/config/catalogos.js'), 'utf8');
+  const pedidosSql = readFileSync(resolve(root, 'supabase/migrations/20261203060000_pedidos_proveedores_fuente.sql'), 'utf8');
   assert.match(sql, /ADD COLUMN IF NOT EXISTS cuenta_id uuid REFERENCES public\.cuentas/);
   assert.match(sql, /saldo_cuenta_financiera/);
   assert.match(sql, /validar_origen_gasto/);
@@ -1013,8 +1014,13 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(sql, /proteger_saldo_inicial_cuenta/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.conciliaciones_cuentas/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.conciliar_cuenta/);
+  assert.match(sql, /proteger_fuente_pago_venta/);
   assert.match(sql, /IF v_cuenta\.tipo='NEQUI' AND EXISTS/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.validar_origen_gasto/);
+  for (const migration of [sql, fuentes, pedidosSql]) {
+    assert.equal((migration.match(/\$\$/g) || []).length % 2, 0, 'SQL dollar quotes must be balanced');
+    assert.doesNotMatch(migration, /AS \$(?!\$)/);
+  }
   assert.match(fuentes, /liquidar_barbero_con_fuentes/);
   assert.match(fuentes, /registrar_anticipo_barbero_fuente/);
   assert.match(fuentes, /registrar_abono_liquidacion_barbero_fuente/);
