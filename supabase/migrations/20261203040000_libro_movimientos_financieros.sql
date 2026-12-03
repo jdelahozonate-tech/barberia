@@ -494,15 +494,17 @@ DECLARE
 BEGIN
   IF auth.uid() IS NULL OR v_negocio IS NULL THEN RAISE EXCEPTION 'Sesión o negocio no válido.'; END IF;
   IF public.mi_rol() NOT IN ('ADMINISTRADOR','SUPERVISOR') THEN RAISE EXCEPTION 'No tienes permisos para trasladar dinero.'; END IF;
-  IF p_cuenta_origen=p_cuenta_destino THEN RAISE EXCEPTION 'Selecciona dos cuentas diferentes.'; END IF;
+  IF p_cuenta_origen=p_cuenta_destino THEN RAISE EXCEPTION 'Selecciona cuentas diferentes.'; END IF;
   IF p_valor IS NULL OR p_valor<=0 OR p_valor::text IN ('NaN','Infinity','-Infinity') THEN RAISE EXCEPTION 'El valor debe ser positivo.'; END IF;
   IF length(btrim(COALESCE(p_motivo,'')))<3 THEN RAISE EXCEPTION 'Escribe el motivo del traslado.'; END IF;
   PERFORM 1 FROM public.cuentas WHERE negocio_id=v_negocio
     AND id IN (p_cuenta_origen,p_cuenta_destino) ORDER BY id FOR UPDATE;
   SELECT * INTO v_origen FROM public.cuentas WHERE id=p_cuenta_origen AND negocio_id=v_negocio AND estado='ACTIVO';
   SELECT * INTO v_destino FROM public.cuentas WHERE id=p_cuenta_destino AND negocio_id=v_negocio AND estado='ACTIVO';
-  IF v_origen.id IS NULL OR v_destino.id IS NULL OR v_origen.tipo NOT IN ('EFECTIVO','NEQUI')
-    OR v_destino.tipo NOT IN ('EFECTIVO','NEQUI') THEN RAISE EXCEPTION 'Las cuentas seleccionadas no son válidas.'; END IF;
+  IF v_origen.id IS NULL OR v_destino.id IS NULL
+    OR v_origen.tipo<>'EFECTIVO' OR v_destino.tipo<>'NEQUI' THEN
+    RAISE EXCEPTION 'Los traslados solo pueden salir de Efectivo oficina y entrar a Nequi.';
+  END IF;
   v_saldo := public.saldo_cuenta_financiera(v_origen.id);
   IF p_valor>v_saldo THEN RAISE EXCEPTION 'Saldo insuficiente en %. Disponible: %.',v_origen.nombre,v_saldo; END IF;
   INSERT INTO public.traslados_cuentas(negocio_id,cuenta_origen_id,cuenta_destino_id,valor,motivo,usuario_registro,fecha_hora)
