@@ -971,13 +971,16 @@ test('la app se adapta al dispositivo: clasificación, atributos y estilos por t
   assert.match(h, /html\[data-touch="si"\]/);
 });
 
-test('liquidación parcial: efectivo + transferencia', () => {
+test('liquidación parcial: pagos desde fuentes financieras identificadas', () => {
   const fin = readFileSync('src/modules/finanzas.js', 'utf8');
-  const mig = readFileSync('supabase/migrations/20261203000000_liquidacion_parcial_efectivo_transferencia.sql', 'utf8');
-  assert.match(mig, /p_pago_transferencia/);
-  assert.match(mig, /Paga el resto por transferencia/);
-  assert.match(fin, /p_pago_transferencia:c\.porTransf/);
-  assert.match(fin, /liq-dividir/);
+  const mig = readFileSync('supabase/migrations/20261203050000_liquidaciones_por_fuente.sql', 'utf8');
+  assert.match(fin, /liquidar_barbero_con_fuentes/);
+  assert.match(fin, /liq-caja/);
+  assert.match(fin, /liq-oficina/);
+  assert.match(fin, /liq-nequi/);
+  assert.match(mig, /p_pago_caja numeric/);
+  assert.match(mig, /p_pago_oficina numeric/);
+  assert.match(mig, /p_pago_nequi numeric/);
 });
 
 
