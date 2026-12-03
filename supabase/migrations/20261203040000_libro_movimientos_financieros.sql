@@ -162,8 +162,26 @@ $;
 REVOKE ALL ON FUNCTION public.validar_caja_abierta_movimiento() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_exigir_caja_pago_venta ON public.pagos;
 CREATE TRIGGER trg_validar_fuente_pago_venta
-BEFORE INSERT OR UPDATE OF negocio_id,metodo_pago,cuenta_id
+BEFORE INSERT
 ON public.pagos FOR EACH ROW EXECUTE FUNCTION public.validar_caja_abierta_movimiento();
+
+CREATE OR REPLACE FUNCTION public.proteger_fuente_pago_venta()
+RETURNS trigger LANGUAGE plpgsql
+SET search_path TO 'public','pg_temp'
+AS $
+BEGIN
+  IF NEW.metodo_pago IS DISTINCT FROM OLD.metodo_pago
+     OR NEW.cuenta_id IS DISTINCT FROM OLD.cuenta_id THEN
+    RAISE EXCEPTION 'No se puede cambiar la fuente de un pago registrado. Registra un movimiento correctivo para conservar el historial.';
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.proteger_fuente_pago_venta() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_proteger_fuente_pago_venta ON public.pagos;
+CREATE TRIGGER trg_proteger_fuente_pago_venta
+BEFORE UPDATE OF metodo_pago,cuenta_id ON public.pagos
+FOR EACH ROW EXECUTE FUNCTION public.proteger_fuente_pago_venta();
 
 -- Los gastos nuevos deben identificar una fuente. Los registros anteriores no se reasignan.
 CREATE OR REPLACE FUNCTION public.validar_origen_gasto()
