@@ -2,16 +2,15 @@
 import { inyectarEstilos, abrirDetalle, compacto, lineaSVG, activarTooltip, donutSVG, barrasVSVG } from './ui.js';
 export function crearModuloPanel(deps) {
  const { $, dlg, sb, S, esc, dinero, bonito, toast, traducir, porConfirmar } = deps;
- const PER = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Semana'], ['mes', 'Mes'], ['30', '30 días'], ['custom', 'Otro']];
+ const PER = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Semana'], ['mes', 'Mes'], ['custom', 'Archivo']];
  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
  const suma = (a, f) => a.reduce((s, x) => s + Number(f(x) || 0), 0);
  const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], COL = { gan: '#167d68', ven: '#2f6fd1', rec: '#7b5cd6', gas: '#e2a04b', com: '#c9533d', cos: '#94a3b8' };
  const rango = (k, a, b) => {
   const h = new Date(), d0 = new Date(h.getFullYear(), h.getMonth(), h.getDate()), dia = n => new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + n);
   if (k === 'ayer') return [dia(-1), d0];
-  if (k === 'semana') { const s = dia(-((d0.getDay() + 6) % 7)); return [s, dia(1)]; }
+  if (k === 'semana') { let s = dia(-((d0.getDay() + 6) % 7)); const m1 = new Date(h.getFullYear(), h.getMonth(), 1); if (s < m1) s = m1; return [s, dia(1)]; }
   if (k === 'mes') return [new Date(h.getFullYear(), h.getMonth(), 1), dia(1)];
-  if (k === '30') return [dia(-29), dia(1)];
   if (k === 'custom') { const p = x => { const [y, m, n] = x.split('-').map(Number); return new Date(y, m - 1, n); }, s = p(a || iso(h)), e = p(b || a || iso(h)); return [s, new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1)]; }
   return [d0, dia(1)];
  };
@@ -19,7 +18,7 @@ export function crearModuloPanel(deps) {
  const delta = (a, b, inv) => { if (!b) return a ? '<span class="rx-delta n">Nuevo</span>' : '<span class="rx-delta n">—</span>'; const p = (a - b) / Math.abs(b) * 100, bueno = inv ? p <= 0 : p >= 0; return `<span class="rx-delta ${Math.abs(p) < .5 ? 'n' : bueno ? '' : 'd'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(0)}%</span>`; };
  async function panel() {
   inyectarEstilos(); porConfirmar && porConfirmar();
-  const nid = S.perfil.negocio_id, k = S.rg2 || 'mes', main = $('#main'), [a, b] = rango(k, S.ra2, S.rb2), len = b - a, pa = new Date(a.getTime() - len), pb = a;
+  const hoyD = new Date(), nid = S.perfil.negocio_id, k = S.rg2 || 'mes', main = $('#main'), [a, b] = rango(k, S.ra2, S.rb2), len = b - a, pa0 = new Date(a.getTime() - len), pa = (k === 'custom' || pa0 >= new Date(hoyD.getFullYear(), hoyD.getMonth(), 1)) ? pa0 : a, pb = a;
   const nombre = (PER.find(x => x[0] === k) || [])[1] || '';
   const cab = `<div class="rx-nav" style="margin-top:0"><div class="rx-chips" role="tablist">${PER.map(([v, l]) => `<button type="button" class="rx-chip${v === k ? ' on' : ''}" data-p="${v}">${l}</button>`).join('')}</div>${k === 'custom' ? `<input type="date" id="pn-a" value="${S.ra2 || iso(new Date())}"><input type="date" id="pn-b" value="${S.rb2 || S.ra2 || iso(new Date())}">` : ''}</div>`;
   main.innerHTML = `<section class="rx"><div class="rx-hero"><div class="rx-kick">DH Barber · Panel gerencial</div><h2 class="rx-title">${esc(S.negocio?.nombre || 'Mi barbería')}</h2><div class="rx-date">Analizando datos…</div><div style="margin-top:14px">${cab}</div></div></section>`;
@@ -39,7 +38,7 @@ export function crearModuloPanel(deps) {
   const dentro = (t, x, y) => { const m = new Date(t).getTime(); return m >= x && m < y; };
   const calc = (x, y) => {
    const V = rv.data.filter(v => dentro(v.fecha_hora, x, y)), D = rd.data.filter(d => dentro(d.ventas.fecha_hora, x, y)), P = rp.data.filter(p => dentro(p.fecha_hora, x, y)),
-    G = rg.data.filter(g => dentro(g.fecha_hora, x, y) && !['COMISIONES', 'PRODUCTOS'].includes(g.categoria_gasto)), C = rc.data.filter(c => dentro(c.inicio, x, y)), O = ro.data.filter(o => dentro(o.fecha_hora, x, y));
+    G = rg.data.filter(g => dentro(g.fecha_hora, x, y) && !['COMISIONES', 'PRODUCTOS', 'DEVOLUCION_VENTA', 'RETIRO'].includes(g.categoria_gasto)), C = rc.data.filter(c => dentro(c.inicio, x, y)), O = ro.data.filter(o => dentro(o.fecha_hora, x, y));
    const neto = suma(V, v => v.total_venta), com = suma(D, d => d.comision_generada), costo = suma(D.filter(d => d.tipo_item === 'PRODUCTO'), d => d.costo_unitario * d.cantidad) + suma(O, o => o.cantidad * o.costo_unitario), gas = suma(G, g => g.valor);
    return { V, D, P, G, C, O, neto, com, costo, gas, gan: neto - com - costo - gas, rec: suma(P, p => p.valor_pago), ticket: V.length ? neto / V.length : 0, atend: C.filter(c => c.estado === 'ATENDIDA').length, noshow: C.filter(c => c.estado === 'NO_ASISTIO').length };
   };
@@ -116,7 +115,7 @@ export function crearModuloPanel(deps) {
   bind();
   $('#pn-gan').onclick=()=>document.querySelector('nav button[data-v="ganancia"]')?.click();
   const pinta = () => { const m = S.pm || 'ven', ser = m === 'gan' ? [{ name: 'Ganancia', color: COL.gan, vals: serie.map(s => s.gan) }, { name: 'Ventas', color: '#b8c7d6', vals: serie.map(s => s.ven) }] : [{ name: mets[m][0], color: mets[m][1], vals: serie.map(s => s[m]) }];
-   if (serie.length < 2) { $('#pn-tend').innerHTML = `<p class="rx-empty">Con un solo día no hay tendencia. Elige "Semana", "Mes" o "30 días".</p>`; $('#pn-leg').innerHTML = ''; return; }
+   if (serie.length < 2) { $('#pn-tend').innerHTML = `<p class="rx-empty">Con un solo día no hay tendencia. Elige "Semana" o "Mes".</p>`; $('#pn-leg').innerHTML = ''; return; }
    const wT = Math.max(300, Math.round($('#pn-tend').clientWidth || 680)); $('#pn-tend').innerHTML = lineaSVG(etq, ser, { ancho: wT, alto: wT < 500 ? 220 : 250 }); activarTooltip($('#pn-tend'), etq, ser, dinero); $('#pn-leg').innerHTML = ser.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join(''); };
   const pintaBarras = () => { const w = Math.max(300, Math.round($('#pn-bh')?.clientWidth || 680)); if ($('#pn-bh')) $('#pn-bh').innerHTML = barrasVSVG(hs.map(i => i + 'h'), hs.map(i => hora[i]), { destacar: c.V.length ? hs.indexOf(pico) : -1, ancho: w }); if ($('#pn-bs')) $('#pn-bs').innerHTML = barrasVSVG(semOrden.map(i => DIAS[i]), semOrden.map(i => Math.round(sem[i])), { color: '#2f6fd1', destacar: c.V.length ? semOrden.indexOf(mejorSem) : -1, ancho: w }); };
   pinta(); pintaBarras();
