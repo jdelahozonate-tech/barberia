@@ -338,6 +338,19 @@ async function generarImagenComprobante(v,detalles,pagos,accion='compartir'){
  else toast('Imagen del comprobante descargada correctamente.',false);
 }
 
+function corregirMetodoPago(v,pg){
+ const actual=['TRANSFERENCIA','NEQUI'].includes(pg.metodo_pago)?'TRANSFERENCIA':'EFECTIVO',nuevo=actual==='EFECTIVO'?'TRANSFERENCIA':'EFECTIVO',nombre=m=>m==='EFECTIVO'?'Efectivo':'Transferencia · Nequi';
+ dlg.innerHTML=`<form id="cmp"><h2>Corregir método de pago</h2><p class="mute">${esc(v.clientes?.nombre||'Cliente de paso')} · ${dinero(pg.valor_pago)}</p>
+ <p>Registrado como <strong>${nombre(actual)}</strong>. Se cambiará a <strong>${nombre(nuevo)}</strong>.</p>
+ <label for="cmp-motivo">Motivo de la corrección</label><input id="cmp-motivo" maxlength="180" required placeholder="Ej.: Se registró en efectivo y era transferencia">
+ <p class="info">El pago no se borra: queda el historial de quién lo cambió y por qué. El dinero se mueve a ${nuevo==='EFECTIVO'?'efectivo':'Nequi'} y deja de contar en ${actual==='EFECTIVO'?'efectivo':'Nequi'}.</p>
+ <div class="acts"><button type="button" class="btn sec" id="cmp-x">Cancelar</button><button class="btn" id="cmp-ok">Confirmar corrección</button></div></form>`;
+ dlg.showModal();$('#cmp-x').onclick=()=>dlg.close();
+ $('#cmp').onsubmit=async e=>{e.preventDefault();const b=$('#cmp-ok');if(b.disabled)return;const m=$('#cmp-motivo').value.trim();if(m.length<3)return toast('Escribe el motivo de la corrección.',true);
+  b.disabled=true;const{data,error}=await sb.rpc('corregir_metodo_pago_venta',{p_pago_id:pg.id,p_metodo_nuevo:nuevo,p_motivo:m});
+  if(error){b.disabled=false;return toast(traducir(error.message),true)}
+  dlg.close();toast(data?.caja_cerrada?'Pago corregido. La caja de esa venta ya estaba cerrada: concilia Efectivo oficina con el dinero real.':'Pago corregido.');ventas()};
+}
 async function detalleVenta(v){
  const admin=ADM.includes(S.perfil.rol);
  const[rd,rp,rc]=await Promise.all([sb.from('detalle_ventas').select('*').eq('negocio_id',S.perfil.negocio_id).eq('venta_id',v.id),sb.from('pagos').select('*').eq('negocio_id',S.perfil.negocio_id).eq('venta_id',v.id).order('fecha_hora'),admin?sb.from('cajas').select('id,fecha_apertura').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle():Promise.resolve({data:null,error:null})]);
@@ -349,7 +362,7 @@ async function detalleVenta(v){
  ${d.map(x=>fila(x.cantidad+' × '+esc(x.descripcion),dinero(x.subtotal))).join('')}
  ${v.descuento>0?fila('Descuento','-'+dinero(v.descuento)):''}
  ${fila('Total',dinero(v.total_venta),'tot')}${fila('Pagado',dinero(v.total_pagado))}${fila('Saldo',dinero(v.saldo_pendiente))}
- ${p.length?'<label>Pagos</label>'+p.map(x=>fila(bonito(x.metodo_pago)+', '+hora(x.fecha_hora),dinero(x.valor_pago))).join(''):''}
+ ${p.length?'<label>Pagos</label>'+p.map(x=>fila(bonito(x.metodo_pago)+', '+hora(x.fecha_hora),dinero(x.valor_pago)+(admin&&v.estado_venta!=='ANULADA'&&x.estado_pago==='REGISTRADO'?' <button type="button" class="btn sec" data-corregir-pago="'+x.id+'" style="padding:2px 10px;margin-left:8px">Corregir</button>':''))).join(''):''}
  ${abierta?`<label for="pg">Registrar otro pago</label><div class="ln"><input id="pg" type="number" min="1" inputmode="decimal" value="${v.saldo_pendiente}"><select id="mp" aria-label="Método"><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA">Transferencia · Nequi</option></select></div><button type="button" class="btn block" id="rp">Registrar pago</button>`:''}
  ${v.estado_venta!=='ANULADA'?'<div class="acts" style="flex-wrap:wrap"><button type="button" class="btn" id="image">Descargar imagen</button><button type="button" class="btn sec" id="shareimage">Compartir imagen</button></div>':''}${admin&&v.estado_venta!=='ANULADA'?'<button type="button" class="btn block" id="ed">Editar venta</button>'+(puedeAnular?'<button type="button" class="btn sec block" id="an">Anular venta</button>':'<p class="info">Esta venta pertenece a una caja cerrada, a otro turno o no tiene una caja histórica verificable. No se puede anular desde la caja actual.</p>'):''}
  <div class="acts"><button type="button" class="btn sec" id="cx">Cerrar</button></div></form>`;
@@ -361,6 +374,7 @@ async function detalleVenta(v){
   b.disabled=true;
   const{error}=await sb.rpc('registrar_abono_venta_transaccional',{p_venta_id:v.id,p_valor:n,p_metodo_pago:$('#mp').value,p_cuenta_id:null});
   if(error){b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Pago registrado');ventas()};
+ document.querySelectorAll('[data-corregir-pago]').forEach(btn=>btn.onclick=()=>{const pg=p.find(x=>x.id===btn.dataset.corregirPago);if(pg){dlg.close();corregirMetodoPago(v,pg)}});
  const ed=$('#ed');if(ed)ed.onclick=()=>{dlg.close();editarVenta(v,d)};
  const an=$('#an');if(an)an.onclick=async()=>{const b=$('#an');if(b.disabled)return;if(!confirm('¿Anular esta venta? No se puede deshacer.'))return;b.disabled=true;
   const{error}=await sb.rpc('anular_venta',{p_venta_id:v.id});
