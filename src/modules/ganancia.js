@@ -5,10 +5,10 @@ export function crearModuloGanancia(deps) {
  const { $, dlg, sb, S, esc, dinero, bonito, toast, traducir } = deps;
  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
  const suma = (a, f) => a.reduce((s, x) => s + Number(f(x) || 0), 0);
- const PERIODOS = [['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['mesant', 'Mes anterior'], ['custom', 'Personalizado']];
+ const PERIODOS = [['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['mesant', 'Archivo · mes anterior'], ['custom', 'Personalizado (archivo)']];
  const rango = (k, a, b) => {
   const h = new Date(), d0 = new Date(h.getFullYear(), h.getMonth(), h.getDate());
-  if (k === 'semana') { const s = new Date(d0); s.setDate(d0.getDate() - ((d0.getDay() + 6) % 7)); return [s, new Date(s.getFullYear(), s.getMonth(), s.getDate() + 7)]; }
+  if (k === 'semana') { const s = new Date(d0); s.setDate(d0.getDate() - ((d0.getDay() + 6) % 7)); const m1 = new Date(h.getFullYear(), h.getMonth(), 1); if (s < m1) s.setTime(m1.getTime()); return [s, new Date(s.getFullYear(), s.getMonth(), s.getDate() + 7)]; }
   if (k === 'mes') return [new Date(h.getFullYear(), h.getMonth(), 1), new Date(h.getFullYear(), h.getMonth() + 1, 1)];
   if (k === 'mesant') return [new Date(h.getFullYear(), h.getMonth() - 1, 1), new Date(h.getFullYear(), h.getMonth(), 1)];
   if (k === 'custom') { const [y1, m1, n1] = (a || iso(h)).split('-').map(Number), [y2, m2, n2] = (b || a || iso(h)).split('-').map(Number); return [new Date(y1, m1 - 1, n1), new Date(y2, m2 - 1, n2 + 1)]; }
@@ -33,7 +33,8 @@ export function crearModuloGanancia(deps) {
   const fallo = [rv, rd, rg, ro].find(r => r.error);
   if (fallo) return toast('No fue posible calcular la ganancia: ' + traducir(fallo.error.message), true);
   const V = rv.data, D = rd.data, Gall = rg.data, O = ro.data;
-  const G = Gall.filter(x => !['COMISIONES', 'PRODUCTOS', 'DEVOLUCION_VENTA'].includes(x.categoria_gasto));
+  const G = Gall.filter(x => !['COMISIONES', 'PRODUCTOS', 'DEVOLUCION_VENTA', 'RETIRO'].includes(x.categoria_gasto));
+  const retiros = suma(Gall.filter(x => x.categoria_gasto === 'RETIRO'), x => x.valor);
   const bruto = suma(V, x => x.total_bruto) || suma(D, x => x.subtotal), desc = suma(V, x => x.descuento), neto = suma(V, x => x.total_venta);
   const costoProd = suma(D.filter(x => x.tipo_item === 'PRODUCTO'), x => Number(x.costo_unitario) * Number(x.cantidad));
   const obs = suma(O, x => Number(x.cantidad) * Number(x.costo_unitario)), com = suma(D, x => x.comision_generada), gast = suma(G, x => x.valor);
@@ -56,7 +57,7 @@ export function crearModuloGanancia(deps) {
   const m = (v, c) => `<span class="v ${c || ''}">${dinero(v)}</span>`;
   const kpi = (id, t, v, n, c) => `<button type="button" class="rx-kpi ${c || ''}" data-k="${id}"><small>${t}</small><strong>${dinero(v)}</strong><em>${n}</em></button>`;
   main.innerHTML = `<section class="rx"><div class="rx-hero"><div class="rx-kick">DH Barber · Reporte gerencial</div><h2 class="rx-title">Ganancia de la empresa</h2><div class="rx-date">${esc(nombreP)} · ${a.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} – ${new Date(b - 1).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-  <div class="rx-big">${dinero(gan)}</div><div class="rx-bigl">Ganancia neta · margen ${margen.toFixed(1)}% sobre ventas netas</div>${cab}</div>
+  <div class="rx-big">${dinero(gan)}</div><div class="rx-bigl">Ganancia neta · margen ${margen.toFixed(1)}% sobre ventas netas${retiros > 0 ? ' · Retiros de dinero ' + dinero(retiros) + ' (no se restan: no son gasto)' : ''}</div>${cab}</div>
   <div class="rx-kpis">${kpi('neto', 'Ventas netas', neto, V.length + ' ventas')}${kpi('com', 'Comisiones barberos', com, 'Pagadas o por pagar', 'neg')}${kpi('costo', 'Costo de productos', costoProd + obs, 'Vendidos y obsequios', 'neg')}${kpi('gastos', 'Gastos operativos', gast, G.length + ' registros', 'neg')}${kpi('gan', 'Ganancia neta', gan, margen.toFixed(1) + '% margen', gan < 0 ? 'neg' : 'pos')}</div>
   <div class="rx-card"><h3>¿De dónde sale la ganancia?</h3><p class="rx-sub">Toca cada línea para ver el detalle.</p>
    <button class="rx-row" data-k="bruto"><span><b>Ventas brutas</b><small>Servicios ${dinero(ventaServ)} · Productos ${dinero(ventaProd)}</small></span>${m(bruto)}</button>
