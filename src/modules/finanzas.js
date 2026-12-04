@@ -6,15 +6,23 @@ async function caja(){
  const {data:cj,error:errorCaja}=await sb.from('cajas').select('*').eq('negocio_id',nid).eq('estado_caja','ABIERTA').maybeSingle();
  if(errorCaja)return toast(errorCaja.message,true);
  if(!cj){
-  const[{data:ultima},{data:oficinaRaw}]=await Promise.all([sb.from('cajas').select('fecha_cierre,efectivo_contado,diferencia').eq('negocio_id',nid).eq('estado_caja','CERRADA').order('fecha_cierre',{ascending:false}).limit(1),sb.rpc('efectivo_oficina')]);
+  const[{data:ultima},{data:oficinaRaw}]=await Promise.all([sb.from('cajas').select('id,fecha_cierre,efectivo_contado,diferencia').eq('negocio_id',nid).eq('estado_caja','CERRADA').order('fecha_cierre',{ascending:false}).limit(1),sb.rpc('efectivo_oficina')]);
   const oficina=oficinaRaw==null?null:Number(oficinaRaw),u=ultima?.[0];
   main.innerHTML=`<section class="cash-shell">
    <header class="cash-header"><div><span class="cash-eyebrow">CONTROL FINANCIERO</span><h2>Caja</h2><p>Abre un turno para registrar ventas, gastos y pagos en efectivo.</p></div><div class="cash-head-actions"><button class="btn sec" id="cash-hist">Historial de caja</button><button class="btn sec" id="gs-closed">Registrar gasto</button><span class="cash-state closed"><i></i>Caja cerrada</span></div></header>
    <section class="cash-open-panel"><div class="cash-open-copy"><span class="cash-panel-icon">▣</span><div><h3>Abrir caja</h3><p>Escribe la base con la que empieza el turno. Ese dinero sale del efectivo de la oficina y vuelve a la oficina cuando cierres la caja.</p></div></div>
     <form id="cash-open-form" class="cash-open-form"><label for="si">Base de apertura</label><div class="cash-money-input"><span>$</span><input id="si" type="number" min="0" step="1" value="0" inputmode="decimal" required></div><small class="mute">Efectivo disponible en la oficina: <strong>${oficina===null?'—':dinero(oficina)}</strong>. Tú decides con cuánto abrir.</small><button class="btn" id="ab">Abrir caja</button></form>
    </section>
-   ${u?`<p class="cash-last">Último cierre: ${new Date(u.fecha_cierre).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})} · contado ${dinero(u.efectivo_contado??0)}${Number(u.diferencia||0)?' · diferencia '+dinero(u.diferencia):' · cuadrado'}</p>`:''}</section>`;
+   ${u?`<p class="cash-last">Último cierre: ${new Date(u.fecha_cierre).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})} · contado ${dinero(u.efectivo_contado??0)}${Number(u.diferencia||0)?' · diferencia '+dinero(u.diferencia):' · cuadrado'}</p>`:''}
+   ${u&&S.perfil.rol==='ADMINISTRADOR'?'<section class="cash-open-panel"><div class="cash-open-copy"><span class="cash-panel-icon">↺</span><div><h3>Corregir la última caja</h3><p>Si te equivocaste en un pago o en el conteo, reabre la caja, corrige y vuelve a cerrarla. Queda registrado quién la reabrió y por qué.</p></div></div><button class="btn sec" id="cash-reabrir">Reabrir última caja</button></section>':''}</section>`;
   $('#cash-hist').onclick=historialVista;$('#gs-closed').onclick=()=>gasto();
+  const rb=$('#cash-reabrir');if(rb)rb.onclick=()=>{
+   dlg.innerHTML=`<form id="rb-form"><h2>Reabrir la última caja</h2><p class="mute">Se anula el cierre anterior (contado ${dinero(u.efectivo_contado??0)}) y la caja vuelve a quedar abierta para corregirla. Al cerrarla de nuevo, el efectivo entra a la oficina con el nuevo conteo.</p><label for="rb-motivo">Motivo</label><input id="rb-motivo" maxlength="180" required placeholder="Ej.: Se pagó una liquidación desde la fuente equivocada"><div class="acts"><button type="button" class="btn sec" id="rb-x">Cancelar</button><button class="btn" id="rb-ok">Reabrir caja</button></div></form>`;
+   if(!dlg.open)dlg.showModal();$('#rb-x').onclick=()=>dlg.close();
+   $('#rb-form').onsubmit=async e=>{e.preventDefault();const b=$('#rb-ok'),m=$('#rb-motivo').value.trim();if(b.disabled)return;if(m.length<3)return toast('Escribe el motivo.',true);b.disabled=true;
+    const{error}=await sb.rpc('reabrir_caja',{p_caja_id:u.id,p_motivo:m});if(error){b.disabled=false;return toast(traducir(error.message),true)}
+    dlg.close();toast('Caja reabierta. Haz las correcciones y ciérrala de nuevo.');caja()};
+  };
   $('#cash-open-form').onsubmit=async e=>{e.preventDefault();const b=$('#ab');if(b.disabled)return;const inicial=Number($('#si').value);if(!Number.isFinite(inicial)||inicial<0)return toast('La base debe ser un valor válido y no negativo.',true);if(oficina!==null&&inicial>oficina)return toast('La base ('+dinero(inicial)+') supera el efectivo disponible en la oficina ('+dinero(oficina)+'). Ajusta el saldo en Cuentas o baja la base.',true);b.disabled=true;const{error}=await sb.rpc('abrir_caja_transaccional',{p_saldo_inicial:inicial});if(error){b.disabled=false;return toast(error.message,true)}toast('Caja abierta. La base salió del efectivo de la oficina.');caja()};
   return;
  }
@@ -335,13 +343,26 @@ async function verLiquidacion(l){
  const[rc,ra]=await Promise.all([sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle(),sb.from('cuentas').select('tipo').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').in('tipo',['EFECTIVO','NEQUI'])]);
  if(rc.error)return toast(rc.error.message,true);if(ra.error)return toast(ra.error.message,true);
  const cuentas=ra.data||[],fuentes=(rc.data?'<option value="CAJA">Caja del turno</option>':'')+(cuentas.some(x=>x.tipo==='EFECTIVO')?'<option value="OFICINA">Efectivo oficina</option>':'')+(cuentas.some(x=>x.tipo==='NEQUI')?'<option value="NEQUI">Nequi</option>':'');
- const filas=(m||[]).map(x=>'<div class="liquidation-history-row"><span><strong>'+bonito(x.tipo_movimiento)+'</strong><small>'+esc(x.motivo||'')+' · '+new Date(x.fecha_hora).toLocaleDateString('es-CO')+'</small></span><strong>'+dinero(x.valor)+'</strong></div>').join('');
+ const fuenteDe=x=>x.caja_id?'CAJA':(x.metodo_pago==='EFECTIVO'?'OFICINA':'NEQUI'),nombreFuente={CAJA:'Caja del turno',OFICINA:'Efectivo oficina',NEQUI:'Nequi'},puedeCorregir=['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol)&&l.estado_liquidacion!=='ANULADA';
+ const filas=(m||[]).map(x=>'<div class="liquidation-history-row"><span><strong>'+bonito(x.tipo_movimiento)+'</strong><small>'+esc(x.motivo||'')+' · '+new Date(x.fecha_hora).toLocaleDateString('es-CO')+(x.gasto_id?' · salió de '+nombreFuente[fuenteDe(x)]:'')+'</small></span><span><strong>'+dinero(x.valor)+'</strong>'+(puedeCorregir&&x.gasto_id?' <button type="button" class="btn sec" data-cambiar-fuente="'+x.id+'" style="padding:2px 10px;margin-left:8px">Cambiar fuente</button>':'')+'</span></div>').join('');
  dlg.innerHTML='<div class="liquidation-history"><header><span class="liquidation-eyebrow">DETALLE DE LIQUIDACIÓN</span><h2>'+esc(l.barberos?.nombre||'Barbero')+'</h2><p>'+l.fecha_liquidacion+' · '+bonito(l.estado_liquidacion)+'</p></header>'+
   '<div class="liquidation-summary-line"><span>Comisiones</span><strong>'+dinero(l.total_comisiones)+'</strong></div><div class="liquidation-summary-line"><span>Descuentos</span><strong class="liquidation-deduction">-'+dinero(l.total_descuentos)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos aplicados</span><strong class="liquidation-deduction">-'+dinero(l.total_anticipos)+'</strong></div><div class="liquidation-summary-line"><span>Neto</span><strong>'+dinero(l.total_neto)+'</strong></div><div class="liquidation-summary-line"><span>Pagado</span><strong>'+dinero(l.total_pagado)+'</strong></div><div class="liquidation-net"><span>Saldo pendiente</span><strong>'+dinero(l.saldo_pendiente)+'</strong></div>'+
   (filas?'<h3>Movimientos</h3>'+filas:'')+
   (Number(l.saldo_pendiente)>0&&l.estado_liquidacion!=='ANULADA'?'<form id="abono-form"><label>Registrar abono<input id="abono-valor" type="number" min="0.01" max="'+Number(l.saldo_pendiente)+'" step="0.01" value="'+Number(l.saldo_pendiente)+'" required></label><label>Fuente<select id="abono-fuente">' + fuentes + '</select></label><label>Observación<input id="abono-motivo" value="Abono a liquidación"></label><button class="btn block" id="abono-guardar">Registrar abono</button></form>':'')+
   '<div class="acts"><button type="button" class="btn sec" id="ver-cerrar">Volver</button></div></div>';
  $('#ver-cerrar').onclick=()=>historialLiquidaciones();
+ document.querySelectorAll('[data-cambiar-fuente]').forEach(btn=>btn.onclick=()=>{
+  const x=(m||[]).find(y=>y.id===btn.dataset.cambiarFuente),actual=fuenteDe(x),hayCaja=!!rc.data,hayOficina=cuentas.some(c=>c.tipo==='EFECTIVO'),hayNequi=cuentas.some(c=>c.tipo==='NEQUI');
+  const ops=[['CAJA',hayCaja],['OFICINA',hayOficina],['NEQUI',hayNequi]].filter(([k,ok])=>ok&&k!==actual).map(([k])=>'<option value="'+k+'">'+nombreFuente[k]+'</option>').join('');
+  dlg.innerHTML='<form id="cf-form"><h2>Cambiar de dónde salió el pago</h2><p class="mute">'+esc(l.barberos?.nombre||'Barbero')+' · '+dinero(x.valor)+' · hoy sale de <strong>'+nombreFuente[actual]+'</strong></p>'+
+   (ops?'<label for="cf-fuente">Ahora salió de</label><select id="cf-fuente">'+ops+'</select>'+(hayCaja?'':'<small class="mute">Para pasarlo a la caja del turno, primero reabre la caja en Caja.</small>')+'<label for="cf-motivo">Motivo</label><input id="cf-motivo" maxlength="180" required placeholder="Ej.: Se pagó con efectivo del cajón"><p class="info">El sistema revisa que la nueva fuente tenga saldo suficiente. Caja, cuentas y reportes se actualizan solos.</p>':'<p class="info">No hay otra fuente disponible. Si quieres pasarlo a la caja, reabre la caja primero.</p>')+
+   '<div class="acts"><button type="button" class="btn sec" id="cf-x">Cancelar</button>'+(ops?'<button class="btn" id="cf-ok">Confirmar cambio</button>':'')+'</div></form>';
+  if(!dlg.open)dlg.showModal();$('#cf-x').onclick=()=>verLiquidacion(l);
+  const f=$('#cf-form');if(ops)f.onsubmit=async e=>{e.preventDefault();const b=$('#cf-ok'),mo=$('#cf-motivo').value.trim();if(b.disabled)return;if(mo.length<3)return toast('Escribe el motivo.',true);b.disabled=true;
+   const{error:er}=await sb.rpc('corregir_fuente_pago_liquidacion',{p_movimiento_id:x.id,p_fuente:$('#cf-fuente').value,p_motivo:mo});
+   if(er){b.disabled=false;return toast(traducir(er.message),true)}
+   toast('Pago corregido. Caja y cuentas ya reflejan el cambio.');verLiquidacion(l)};
+ });
  const form=$('#abono-form');if(form)form.onsubmit=async e=>{
   e.preventDefault();const b=$('#abono-guardar');if(b.disabled)return;
   const valor=Number($('#abono-valor').value);
