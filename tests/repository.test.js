@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v48/);
+  assert.match(sw, /barberia-v49/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -592,7 +592,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v48/);
+  assert.match(sw, /barberia-v49/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -713,7 +713,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v48/);
+  assert.match(sw, /barberia-v49/);
 });
 
 
@@ -1129,4 +1129,13 @@ test('la migración financiera nueva usa delimitadores SQL balanceados', () => {
 test('la definición de anular_venta queda cerrada antes de aplicar sus permisos', () => {
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
   assert.ok(sql.includes('$function$;\nREVOKE ALL ON FUNCTION public.anular_venta'));
+});
+
+test('corregir método de pago de una venta con historial', () => {
+  const v = readFileSync('src/modules/ventas.js', 'utf8');
+  const m = readFileSync('supabase/migrations/20261203210000_corregir_metodo_pago_venta.sql', 'utf8');
+  assert.match(v, /corregir_metodo_pago_venta/);
+  assert.match(v, /data-corregir-pago/);
+  assert.match(m, /correcciones_pago_venta/);
+  assert.match(m, /app\.corregir_pago/);
 });
