@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v49/);
+  assert.match(sw, /barberia-v50/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -592,7 +592,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v49/);
+  assert.match(sw, /barberia-v50/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -713,7 +713,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v49/);
+  assert.match(sw, /barberia-v50/);
 });
 
 
@@ -1138,4 +1138,15 @@ test('corregir método de pago de una venta con historial', () => {
   assert.match(v, /data-corregir-pago/);
   assert.match(m, /correcciones_pago_venta/);
   assert.match(m, /app\.corregir_pago/);
+});
+
+test('reabrir caja y corregir fuente de pago de liquidación', () => {
+  const f = readFileSync('src/modules/finanzas.js', 'utf8');
+  const m = readFileSync('supabase/migrations/20261203220000_reabrir_caja_y_corregir_fuente_liquidacion.sql', 'utf8');
+  assert.match(f, /reabrir_caja/);
+  assert.match(f, /corregir_fuente_pago_liquidacion/);
+  assert.match(f, /data-cambiar-fuente/);
+  assert.match(m, /reaperturas_caja/);
+  assert.match(m, /correcciones_fuente_liquidacion/);
+  assert.match(m, /app\.reabrir_caja/);
 });
