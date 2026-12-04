@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v50/);
+  assert.match(sw, /barberia-v51/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -592,7 +592,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v50/);
+  assert.match(sw, /barberia-v51/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -713,7 +713,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v50/);
+  assert.match(sw, /barberia-v51/);
 });
 
 
@@ -1149,4 +1149,13 @@ test('reabrir caja y corregir fuente de pago de liquidación', () => {
   assert.match(m, /reaperturas_caja/);
   assert.match(m, /correcciones_fuente_liquidacion/);
   assert.match(m, /app\.reabrir_caja/);
+});
+
+test('ganancia: retiros no son gasto y diciembre es la vista principal', () => {
+  for (const f of ['src/modules/ganancia.js', 'src/modules/inicio.js']) {
+    const t = readFileSync(f, 'utf8');
+    assert.match(t, /'RETIRO'/);
+    assert.doesNotMatch(t, /Últimos 30 días/);
+  }
+  assert.match(readFileSync('src/modules/ganancia.js', 'utf8'), /Archivo · mes anterior/);
 });
