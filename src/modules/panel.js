@@ -1,6 +1,7 @@
 // Panel gerencial: KPIs con comparación, tendencia, composición, rankings, horas pico y lecturas automáticas.
 import { inyectarEstilos, abrirDetalle, compacto, lineaSVG, activarTooltip, donutSVG, barrasVSVG } from './ui.js';
 import { calcularGanancia } from '../lib/ganancia-calculo.js';
+import { proximosCumpleanos } from '../lib/cumpleanos.js';
 export function crearModuloPanel(deps) {
  const { $, dlg, sb, S, esc, dinero, bonito, toast, traducir, porConfirmar } = deps;
  const PER = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Semana'], ['mes', 'Mes'], ['custom', 'Archivo']];
@@ -99,6 +100,7 @@ export function crearModuloPanel(deps) {
     ${kpi('car', 'Por cobrar', dinero(cartera), '', rcar.data.length + (rcar.data.length === 1 ? ' pendiente' : ' pendientes'), cartera ? 'neg' : '')}
    </div>
    <div class="rx-sec">Lo que dicen tus números</div><div class="rx-ins">${ins.map(([t, h, d]) => `<div class="rx-in ${t}"><b>${esc(h)}</b>${esc(d)}</div>`).join('')}</div>
+   <div class="rx-card" id="pn-cumple" aria-live="polite"><h3>🎂 Cumpleaños próximos</h3><p class="rx-sub">Cargando…</p></div>
    <div class="rx-card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h3>Tendencia diaria</h3><p class="rx-sub">Toca o desliza sobre la gráfica para ver cada día.</p></div><div class="rx-chips">${Object.entries(mets).map(([i, [l]]) => `<button type="button" class="rx-chip${i === tend ? ' on' : ''}" data-m="${i}">${l}</button>`).join('')}</div></div><div class="rx-chartwrap" id="pn-tend"></div><div class="rx-legend" id="pn-leg"></div></div>
    <div class="rx-grid">
     <div class="rx-card"><h3>¿A dónde va cada $100 vendidos?</h3><p class="rx-sub">Composición de las ventas del período.</p><div class="rx-donutbox">${donutSVG(comp, margen.toFixed(0) + '%', 'de margen')}<div>${comp.map(x => `<button class="rx-row" data-c="${x.n}"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${x.c};margin-right:6px"></i><b>${x.n}</b></span><span class="v">${pct(x.v, c.neto)}</span></button>`).join('')}</div></div></div>
@@ -115,6 +117,7 @@ export function crearModuloPanel(deps) {
    <div class="rx-card"><h3>Agenda y asistencia</h3><p class="rx-sub">${c.C.length} citas · ${noshowPct.toFixed(0)}% no asistió.</p>${est.map(e => `<div class="rx-row" style="cursor:default"><span><b>${e.n}</b><div class="rx-bar"><i style="width:${c.C.length ? 100 * e.v / c.C.length : 0}%"></i></div></span><span class="v">${e.v}</span></div>`).join('')}</div>
    <p class="rx-note">Ganancia = ventas netas − comisiones − costo de productos y obsequios − gastos operativos. Es una utilidad estimada: no equivale al saldo de caja. Las compras de inventario y los pagos de liquidaciones no se descuentan otra vez.</p></section>`;
   bind();
+  cumples();
   $('#pn-gan').onclick=()=>document.querySelector('nav button[data-v="ganancia"]')?.click();
   const pinta = () => { const m = S.pm || 'ven', ser = m === 'gan' ? [{ name: 'Ganancia', color: COL.gan, vals: serie.map(s => s.gan) }, { name: 'Ventas', color: '#b8c7d6', vals: serie.map(s => s.ven) }] : [{ name: mets[m][0], color: mets[m][1], vals: serie.map(s => s[m]) }];
    if (serie.length < 2) { $('#pn-tend').innerHTML = `<p class="rx-empty">Con un solo día no hay tendencia. Elige "Semana" o "Mes".</p>`; $('#pn-leg').innerHTML = ''; return; }
@@ -141,6 +144,20 @@ export function crearModuloPanel(deps) {
   document.querySelectorAll('.rx [data-c]').forEach(e => e.onclick = () => abrirDetalle(dlg, esc, { titulo: 'Composición de las ventas', sub: nombre, filas: [{ t: 'Ventas netas', v: dinero(c.neto) }, ...comp.map(x => ({ t: x.n, s: pct(x.v, c.neto) + ' de las ventas', v: dinero(x.n === 'Ganancia' ? c.gan : x.v), cls: x.n === 'Ganancia' ? 'pos' : 'neg' }))] }));
   document.querySelectorAll('.rx [data-mp]').forEach(e => e.onclick = () => { const L = c.P.filter(x => bonito(x.metodo_pago) === e.dataset.mp); abrirDetalle(dlg, esc, { titulo: e.dataset.mp, sub: L.length + ' pagos', filas: L.slice().reverse().slice(0, 40).map(x => ({ t: x.cuentas?.nombre || 'Pago', s: new Date(x.fecha_hora).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), v: dinero(x.valor_pago) })), total: ['Total', dinero(suma(L, x => x.valor_pago))] }); });
   document.querySelectorAll('.rx [data-b]').forEach(e => e.onclick = () => { const g = barbs[+e.dataset.b]; abrirDetalle(dlg, esc, { titulo: g.n, sub: g.q + ' servicios en el período', filas: [{ t: 'Vendido', v: dinero(g.ven) }, { t: 'Comisión', v: dinero(-g.com), cls: 'neg' }, { t: 'Costo de productos', v: dinero(-g.k), cls: 'neg' }], total: ['Aporte a la empresa', dinero(g.apo)] }); });
+  // Cumpleaños de el próximo mes (independiente del período elegido arriba).
+  async function cumples() {
+   const caja = $('#pn-cumple'); if (!caja) return;
+   const cab = n => `<h3>🎂 Cumpleaños próximos <span style="background:${n ? '#fff1c9' : '#eef2f7'};border-radius:999px;padding:2px 10px;font-size:13px">${n}</span></h3>`;
+   const { data, error } = await sb.from('clientes').select('id,nombre,telefono,fecha_nacimiento').eq('negocio_id', nid).eq('estado', 'ACTIVO').not('fecha_nacimiento', 'is', null).limit(5000);
+   if (!$('#pn-cumple')) return;
+   if (error) { caja.innerHTML = cab(0) + '<p class="rx-sub">No se pudieron cargar los cumpleaños. Revisa tu conexión.</p>'; return; }
+   const zona = S.negocio?.zona_horaria || 'America/Bogota', hoy = new Intl.DateTimeFormat('en-CA', { timeZone: zona }).format(new Date());
+   const lista = proximosCumpleanos(data, hoy, 30), neg = S.negocio?.nombre || 'DH BARBER', cuando = n => n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : 'En ' + n + ' días';
+   const msg = nom => 'Hola ' + nom + ', ¡feliz cumpleaños de parte de ' + neg + '! 🎂 Queremos regalarte un corte básico y 50% de descuento en los demás servicios de la barbería. Pásate cuando quieras y reclama tu regalo.';
+   const fila = x => { const tel = String(x.c.telefono || '').replace(/\D/g, ''), num = tel.length === 10 ? '57' + tel : tel, nom = String(x.c.nombre || '').trim() || 'cliente', f = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(x.f));
+    return `<div class="rx-row" style="cursor:default${x.dias <= 2 ? ';background:#fff8e6;border-radius:8px;padding-left:8px;padding-right:8px' : ''}"><span><b>${cuando(x.dias)}</b> · ${esc(f)}<br><small>${esc(nom)}${tel ? ' · ' + esc(x.c.telefono) : ' · Sin teléfono'}</small></span>${num.length >= 7 ? `<a class="btn sec" style="text-decoration:none;white-space:nowrap" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg(nom))}">WhatsApp</a>` : ''}</div>`; };
+   caja.innerHTML = cab(lista.length) + '<p class="rx-sub">Próximo mes · Regalo: corte básico + 50% de descuento en otros servicios</p>' + (lista.length ? lista.map(fila).join('') : '<p class="rx-empty">No hay cumpleaños en el próximo mes. La fecha se guarda en la ficha de cada cliente.</p>');
+  }
   function bind() {
    document.querySelectorAll('.rx [data-p]').forEach(e => e.onclick = () => { S.rg2 = e.dataset.p; panel(); });
    ['pn-a', 'pn-b'].forEach(i => { const e = $('#' + i); if (e) e.onchange = () => { S[i === 'pn-a' ? 'ra2' : 'rb2'] = e.value; if (S.ra2 && S.rb2 && S.ra2 > S.rb2) S.rb2 = S.ra2; panel(); }; });

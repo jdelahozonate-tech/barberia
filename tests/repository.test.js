@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v55/);
+  assert.match(sw, /barberia-v56/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -592,7 +592,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v55/);
+  assert.match(sw, /barberia-v56/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -713,7 +713,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v55/);
+  assert.match(sw, /barberia-v56/);
 });
 
 
@@ -1217,4 +1217,31 @@ test('Existe la prueba de humo de ventas y se ejecuta con rollback', () => {
   assert.match(sql, /SMOKE_OK/);
   assert.match(sql, /registrar_venta_transaccional/);
   assert.match(sql, /raise exception 'SMOKE_OK/, 'debe terminar con excepción para revertir todo');
+});
+
+test('cumpleaños: próximos 30 días, año nuevo y 29 de febrero', async () => {
+  const { proximosCumpleanos } = await import('../src/lib/cumpleanos.js');
+  const r = proximosCumpleanos([
+    { nombre: 'Hoy', fecha_nacimiento: '1990-12-04' },
+    { nombre: 'Mañana', fecha_nacimiento: '1985-12-05' },
+    { nombre: 'Año nuevo', fecha_nacimiento: '2000-01-02' },
+    { nombre: 'Lejano', fecha_nacimiento: '1999-06-15' },
+    { nombre: 'Sin fecha', fecha_nacimiento: null },
+    { nombre: 'Bisiesto', fecha_nacimiento: '2000-02-29' }
+  ], '2026-12-04', 30);
+  assert.deepEqual(r.map(x => x.c.nombre), ['Hoy', 'Mañana', 'Año nuevo']);
+  assert.deepEqual(r.map(x => x.dias), [0, 1, 29]);
+  const b = proximosCumpleanos([{ nombre: 'B', fecha_nacimiento: '2000-02-29' }], '2027-02-20', 30);
+  assert.equal(b[0].dias, 8, 'en año no bisiesto se celebra el 28 de febrero');
+});
+
+test('panel gerencial muestra cumpleaños y el mensaje de cita es solo informativo', () => {
+  const panel = readFileSync(resolve(root, 'src/modules/panel.js'), 'utf8');
+  assert.match(panel, /id="pn-cumple"/);
+  assert.match(panel, /proximosCumpleanos/);
+  const agenda = readFileSync(resolve(root, 'src/modules/agenda.js'), 'utf8');
+  const wa = agenda.slice(agenda.indexOf('function wa('), agenda.indexOf('function wa(') + 1500);
+  assert.doesNotMatch(wa, /cita\.html/, 'el mensaje de la cita no lleva enlace de confirmar/cambiar');
+  assert.doesNotMatch(wa, /hazlo aquí|Confirma, cancela/);
+  assert.match(readFileSync(resolve(root, 'sw.js'), 'utf8'), /src\/lib\/cumpleanos\.js/);
 });
