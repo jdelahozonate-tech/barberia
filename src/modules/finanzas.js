@@ -272,9 +272,9 @@ function prepararLiquidacion(id,p,cajaAbierta){
   '<div class="liquidation-summary-line"><span>Comisiones generadas</span><strong>'+dinero(p.t)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos disponibles</span><strong class="liquidation-deduction">−'+dinero(anticipoDisponible)+'</strong></div>'+
   '<label>Descuento adicional<input type="number" id="liq-descuento" min="0" max="'+p.t+'" step="0.01" value="0"></label><label>Motivo del descuento<input id="liq-motivo" maxlength="180"></label>'+
   '<div class="liquidation-net"><span>Neto después de descuentos y anticipos</span><strong id="liq-neto">'+dinero(neto)+'</strong></div>'+
-  '<label>Pago desde Caja del turno<input type="number" id="liq-caja" min="0" step="1" value="0" '+(cajaAbierta?'':'disabled')+'></label><small class="liquidation-hint" id="liq-caja-disp">'+(cajaAbierta?'Consultando efectivo en caja…':'No hay caja abierta')+'</small>'+
-  '<label>Pago desde Efectivo oficina<input type="number" id="liq-oficina" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-oficina-disp">Consultando saldo de oficina…</small>'+
-  '<label>Pago desde Nequi<input type="number" id="liq-nequi" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-nequi-disp">Consultando saldo de Nequi…</small>'+
+  '<label>Pago en efectivo desde Caja del turno<input type="number" id="liq-caja" min="0" step="1" value="0" '+(cajaAbierta?'':'disabled')+'></label><small class="liquidation-hint" id="liq-caja-disp">'+(cajaAbierta?'Consultando efectivo en caja…':'No hay caja abierta')+'</small>'+
+  '<label>Pago en efectivo desde Efectivo oficina<input type="number" id="liq-oficina" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-oficina-disp">Consultando saldo de oficina…</small>'+
+  '<label>Pago por transferencia (desde Nequi)<input type="number" id="liq-nequi" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-nequi-disp">Consultando saldo de Nequi…</small>'+
   '<label>Observaciones<textarea id="liq-observaciones" rows="2"></textarea></label><p class="liquidation-hint" id="liq-saldo"></p><div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
  dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();transferenciasLiquidacion(p);
  Promise.all([cajaAbierta?efectivoDisponible():Promise.resolve(0),saldoOficina(),saldoDigital()]).then(([c,o,n])=>{

@@ -1,5 +1,6 @@
 // Módulo de inicio e informes gerenciales.
 import { calcularGanancia } from '../lib/ganancia-calculo.js';
+import { compartirTarjetaCumple } from '../lib/tarjeta-cumple.js';
 function crearModuloInicioCompleto(deps) {
  const { $, sb, S, esc, dinero, hora, fecha, toast, ADM, mio } = deps;
  const bonitoSeguro=typeof deps.bonito==='function'?deps.bonito:value=>{const s=String(value??'').replace(/_/g,' ').toLowerCase();return s?s[0].toUpperCase()+s.slice(1):''};
@@ -51,15 +52,18 @@ function crearModuloInicioCompleto(deps) {
  async function cumpleanos(){
   const caja=$('#cumple-card');if(!caja)return;
   const titulo=n=>'<h3>🎂 Próximos cumpleaños <span style="background:'+(n?'#fff1c9':'#eef2f7')+';border-radius:999px;padding:2px 10px;font-size:13px">'+n+'</span></h3>';
-  const{data,error}=await sb.from('clientes').select('id,nombre,telefono,fecha_nacimiento').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').not('fecha_nacimiento','is',null).limit(5000);
+  const{data,error}=await sb.from('clientes').select('id,nombre,telefono,fecha_nacimiento,foto_url').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').not('fecha_nacimiento','is',null).limit(5000);
   if(error){caja.innerHTML=titulo(0)+'<p class="dp-caption">Próximos 30 días</p><p class="mute">No se pudieron cargar los cumpleaños. Revisa tu conexión e intenta de nuevo.</p>';return}
   const zona=S.negocio?.zona_horaria||'America/Bogota',hoy=new Intl.DateTimeFormat('en-CA',{timeZone:zona}).format(new Date()),anio=Number(hoy.slice(0,4)),base=Date.UTC(anio,Number(hoy.slice(5,7))-1,Number(hoy.slice(8,10)));
   const lista=(data||[]).map(c=>{const[,m,d]=String(c.fecha_nacimiento).slice(0,10).split('-').map(Number);let f=Date.UTC(anio,m-1,d);if(f<base)f=Date.UTC(anio+1,m-1,d);return{c,f,dias:Math.round((f-base)/864e5)}}).filter(x=>x.dias<=30).sort((a,b)=>a.dias-b.dias||String(a.c.nombre).localeCompare(String(b.c.nombre)));
   const negocio=S.negocio?.nombre||'DH BARBER',cuando=n=>n===0?'Hoy':n===1?'Mañana':'En '+n+' días';
   const mensaje=nombre=>'Hola '+nombre+', ¡feliz cumpleaños de parte de '+negocio+'! 🎂 Queremos regalarte un corte básico y 50% de descuento en los demás servicios de la barbería. Pásate cuando quieras y reclama tu regalo.';
   const fila=x=>{const tel=String(x.c.telefono||'').replace(/\D/g,''),num=tel.length===10?'57'+tel:tel,nombre=String(x.c.nombre||'').trim()||'cliente',f=new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(x.f));
-   return '<div style="display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #e8edf3'+(x.dias<=2?';background:#fff8e6;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px':'')+'"><div><b>'+cuando(x.dias)+'</b><br><small class="mute">'+esc(f)+'</small></div><div><b>'+esc(nombre)+'</b><br><small class="mute">'+(tel?esc(x.c.telefono):'Sin teléfono')+'</small></div>'+(num.length>=7?'<a class="btn sec" style="text-decoration:none;white-space:nowrap" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent(mensaje(nombre))+'">WhatsApp</a>':'<span class="mute">—</span>')+'</div>'};
+   return '<div style="display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #e8edf3'+(x.dias<=2?';background:#fff8e6;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px':'')+'"><div><b>'+cuando(x.dias)+'</b><br><small class="mute">'+esc(f)+'</small></div><div><b>'+esc(nombre)+'</b><br><small class="mute">'+(tel?esc(x.c.telefono):'Sin teléfono')+'</small></div>'+'<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn" data-tarjeta="'+x.c.id+'" style="white-space:nowrap">🎁 Tarjeta</button>'+(num.length>=7?'<a class="btn sec" style="text-decoration:none;white-space:nowrap" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent(mensaje(nombre))+'">Solo texto</a>':'')+'</span></div>'};
   caja.innerHTML=titulo(lista.length)+'<p class="dp-caption">Próximos 30 días · Regalo: corte básico + 50% de descuento en otros servicios</p>'+(lista.length?lista.map(fila).join(''):'<p class="mute"><b>0</b> cumpleaños en los próximos 30 días. Guarda la fecha de cumpleaños en la ficha de cada cliente (Clientes → editar).</p>');
+  caja.querySelectorAll('[data-tarjeta]').forEach(b=>b.onclick=async()=>{const x=lista.find(y=>y.c.id===b.dataset.tarjeta);if(!x)return;const nombre=String(x.c.nombre||'').trim()||'cliente',ant=b.textContent;b.disabled=true;b.textContent='Creando…';
+   try{await compartirTarjetaCumple({nombre,telefono:x.c.telefono,fotoUrl:x.c.foto_url,logoUrl:S.negocio?.logo_url||'./logo-dhbarber.png',negocio,regalo:'Regalo: corte básico + 50% de descuento en otros servicios',mensaje:mensaje(nombre),toast})}catch(e){toast('No se pudo crear la tarjeta: '+(e?.message||e),true)}
+   b.disabled=false;b.textContent=ant});
  }
  async function informe(){
   estilos();let bounds;try{bounds=rango(S.rg||'hoy',S.ra,S.rb)}catch(error){toast(error.message,true);return}

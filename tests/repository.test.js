@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v57/);
+  assert.match(sw, /barberia-v58/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v57/);
+  assert.match(sw, /barberia-v58/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v57/);
+  assert.match(sw, /barberia-v58/);
 });
 
 
@@ -1254,4 +1254,18 @@ test('venta segura, liquidación desde caja por defecto y alerta de comisión en
   assert.match(fin, /vas a pagar .* desde Efectivo oficina/);
   const panel = readFileSync(resolve(root, 'src/modules/panel.js'), 'utf8');
   assert.match(panel, /Comisión en \$0/);
+});
+
+test('panel solo Hoy y Personalizado; tarjeta de cumpleaños con foto; liquidación por transferencia visible', () => {
+  const panel = readFileSync(resolve(root, 'src/modules/panel.js'), 'utf8');
+  assert.match(panel, /const PER = \[\['hoy', 'Hoy'\], \['custom', 'Personalizado'\]\]/);
+  assert.match(panel, /foto_url/);
+  assert.match(panel, /compartirTarjetaCumple/);
+  const inicio = readFileSync(resolve(root, 'src/modules/inicio.js'), 'utf8');
+  assert.match(inicio, /compartirTarjetaCumple/);
+  const tarjeta = readFileSync(resolve(root, 'src/lib/tarjeta-cumple.js'), 'utf8');
+  assert.match(tarjeta, /Feliz/);
+  assert.match(tarjeta, /navigator\.share/);
+  assert.match(readFileSync(resolve(root, 'sw.js'), 'utf8'), /src\/lib\/tarjeta-cumple\.js/);
+  assert.match(readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8'), /Pago por transferencia \(desde Nequi\)/);
 });
