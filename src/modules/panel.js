@@ -78,6 +78,9 @@ export function crearModuloPanel(deps) {
   if (barbs.length > 1 && c.neto) ins.push(['', barbs[0].n + ' lidera', 'Aporta el ' + (barbs[0].ven / suma(barbs, x => x.ven) * 100).toFixed(0) + '% de lo vendido.']);
   if (cartera > 0) ins.push(['w', 'Cartera por cobrar: ' + dinero(cartera), rcar.data.length + ' venta' + (rcar.data.length === 1 ? '' : 's') + ' con saldo pendiente.']);
   if (c.C.length >= 5 && noshowPct >= 15) ins.push(['d', 'Inasistencias altas: ' + noshowPct.toFixed(0) + '%', 'Considera confirmar las citas el día anterior.']);
+  // Alerta: servicios pagados con comisión $0 de barberos que sí ganan comisión (posible error de configuración).
+  { const conCom = new Set(c.D.filter(d => +d.comision_generada > 0).map(d => d.ventas.barberos?.nombre)), sinCom = c.D.filter(d => d.tipo_item === 'SERVICIO' && +d.subtotal > 0 && !(+d.comision_generada) && d.ventas.estado_venta === 'PAGADA' && conCom.has(d.ventas.barberos?.nombre));
+   if (sinCom.length) ins.push(['w', 'Comisión en $0: ' + sinCom.length + (sinCom.length === 1 ? ' servicio' : ' servicios'), 'Ventas pagadas de ' + [...new Set(sinCom.map(d => d.ventas.barberos?.nombre))].join(', ') + ' sin comisión, aunque ese barbero sí gana comisión en otros servicios. Revisa el porcentaje en Ventas.']); }
   if (!ins.length) ins.push(['n', 'Aún hay pocos datos', 'Cuando se registren ventas en este período verás aquí lecturas automáticas.']);
   const fd = d => d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
   const spark = serie.length > 1 ? (() => { const v = serie.map(s => s.gan), mx = Math.max(...v, 1), mn = Math.min(...v, 0), r = mx - mn || 1; return `<svg viewBox="0 0 300 80" class="rx-spark" preserveAspectRatio="none"><polyline fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" points="${v.map((q, i) => (i * 300 / (v.length - 1)).toFixed(1) + ',' + (72 - (q - mn) / r * 64).toFixed(1)).join(' ')}"/></svg>`; })() : '';
