@@ -1,4 +1,5 @@
 // Módulo de inicio e informes gerenciales.
+import { calcularGanancia } from '../lib/ganancia-calculo.js';
 function crearModuloInicioCompleto(deps) {
  const { $, sb, S, esc, dinero, hora, fecha, toast, ADM, mio } = deps;
  const bonitoSeguro=typeof deps.bonito==='function'?deps.bonito:value=>{const s=String(value??'').replace(/_/g,' ').toLowerCase();return s?s[0].toUpperCase()+s.slice(1):''};
@@ -83,7 +84,7 @@ function crearModuloInicioCompleto(deps) {
   try{
    const[V0,D0,Praw,G0,C0,CT0,B0,ST0,O0]=respuestas.map(x=>x.data||[]),P0=Praw.filter(x=>x.ventas?.estado_venta!=='ANULADA'||x.ventas?.conservar_ingreso_anulacion===true),sel=S.barberoDash||'todos';
    const V=sel==='todos'?V0:V0.filter(x=>x.barbero_id===sel),D=sel==='todos'?D0:D0.filter(x=>x.ventas?.barbero_id===sel),P=sel==='todos'?P0:P0.filter(x=>x.ventas?.barbero_id===sel),C=sel==='todos'?C0:C0.filter(x=>x.barbero_id===sel),CT=sel==='todos'?CT0:CT0.filter(x=>x.barbero_id===sel);
-   const G=G0.filter(x=>!['COMISIONES','PRODUCTOS','DEVOLUCION_VENTA','RETIRO'].includes(x.categoria_gasto)),neto=suma(V,x=>x.total_venta),descuentos=suma(V,x=>x.descuento),bruto=neto+descuentos,costo=suma(D.filter(x=>x.tipo_item==='PRODUCTO'),x=>Number(x.costo_unitario||0)*Number(x.cantidad||0)),com=suma(D,x=>x.comision_generada),gast=suma(G,x=>x.valor),O=sel==='todos'?O0:[],obsequios=suma(O,x=>Number(x.cantidad||0)*Number(x.costo_unitario||0)),util=neto-costo-com-gast-obsequios,recaudo=suma(P,x=>x.valor_pago),nVentas=V.length,ticket=nVentas?neto/nVentas:0,margen=neto?util/neto*100:0;
+   const O=sel==='todos'?O0:[],K=calcularGanancia({ventas:V,detalles:D,gastos:G0,obsequios:O}),G=K.gastosOperativos,neto=K.neto,descuentos=K.descuentos,bruto=K.bruto,costo=K.costoProductos,com=K.comisiones,gast=K.totalGastosOperativos,obsequios=K.costoObsequios,util=K.ganancia,recaudo=suma(P,x=>x.valor_pago),nVentas=V.length,ticket=nVentas?neto/nVentas:0,margen=K.margen;
    const atendidas=C.filter(x=>x.estado==='ATENDIDA').length,gestion=C.filter(x=>['PENDIENTE','CONFIRMADA'].includes(x.estado)).length,hoyPend=CT.filter(x=>['PENDIENTE','CONFIRMADA'].includes(x.estado)).length,hoyAtend=CT.filter(x=>x.estado==='ATENDIDA').length,activos=B0.filter(x=>x.estado==='ACTIVO').length,bajo=ST0.filter(x=>Number(x.existencias)<=Number(x.stock_minimo));
    const pay={};P.forEach(x=>{const k=bonitoSeguro(x.metodo_pago)||'Sin método';pay[k]=(pay[k]||0)+Number(x.valor_pago||0)});
    const payList=Object.entries(pay).map(([nombre,valor])=>({nombre,valor})).sort((a,b)=>b.valor-a.valor);
