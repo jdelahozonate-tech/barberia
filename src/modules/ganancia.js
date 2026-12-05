@@ -1,6 +1,7 @@
 // Reporte de ganancia generada para la empresa (administración). Criterio:
 // ganancia = ventas netas − costo de productos vendidos − obsequios − comisiones − gastos operativos.
 import { inyectarEstilos, abrirDetalle } from './ui.js';
+import { calcularGanancia } from '../lib/ganancia-calculo.js';
 export function crearModuloGanancia(deps) {
  const { $, dlg, sb, S, esc, dinero, bonito, toast, traducir } = deps;
  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -33,12 +34,9 @@ export function crearModuloGanancia(deps) {
   const fallo = [rv, rd, rg, ro].find(r => r.error);
   if (fallo) return toast('No fue posible calcular la ganancia: ' + traducir(fallo.error.message), true);
   const V = rv.data, D = rd.data, Gall = rg.data, O = ro.data;
-  const G = Gall.filter(x => !['COMISIONES', 'PRODUCTOS', 'DEVOLUCION_VENTA', 'RETIRO'].includes(x.categoria_gasto));
-  const retiros = suma(Gall.filter(x => x.categoria_gasto === 'RETIRO'), x => x.valor);
-  const bruto = suma(V, x => x.total_bruto) || suma(D, x => x.subtotal), desc = suma(V, x => x.descuento), neto = suma(V, x => x.total_venta);
-  const costoProd = suma(D.filter(x => x.tipo_item === 'PRODUCTO'), x => Number(x.costo_unitario) * Number(x.cantidad));
-  const obs = suma(O, x => Number(x.cantidad) * Number(x.costo_unitario)), com = suma(D, x => x.comision_generada), gast = suma(G, x => x.valor);
-  const gan = neto - costoProd - obs - com - gast, margen = neto > 0 ? gan / neto * 100 : 0;
+  const K = calcularGanancia({ ventas: V, detalles: D, gastos: Gall, obsequios: O });
+  const G = K.gastosOperativos, retiros = K.retiros, desc = K.descuentos, neto = K.neto, costoProd = K.costoProductos, obs = K.costoObsequios, com = K.comisiones, gast = K.totalGastosOperativos, gan = K.ganancia, margen = K.margen;
+  const bruto = suma(V, x => x.total_bruto) || suma(D, x => x.subtotal);
   const ventaServ = suma(D.filter(x => x.tipo_item === 'SERVICIO'), x => x.subtotal), ventaProd = suma(D.filter(x => x.tipo_item === 'PRODUCTO'), x => x.subtotal);
   // Aporte por barbero: lo que deja a la empresa después de su comisión.
   const pb = {};

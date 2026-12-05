@@ -149,7 +149,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v54/);
+  assert.match(sw, /barberia-v55/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -592,7 +592,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v54/);
+  assert.match(sw, /barberia-v55/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -713,7 +713,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v54/);
+  assert.match(sw, /barberia-v55/);
 });
 
 
@@ -1090,7 +1090,8 @@ test('los reembolsos tienen categoría separada y no duplican la utilidad operat
   assert.match(finanzas, /DEVOLUCION_VENTA/);
   assert.match(inicio, /DEVOLUCION_VENTA/);
   assert.match(inicio, /'DEVOLUCION':'GASTO'/);
-  assert.match(ganancia, /'DEVOLUCION_VENTA'/);
+  assert.match(readFileSync(resolve(root, 'src/lib/ganancia-calculo.js'), 'utf8'), /'DEVOLUCION_VENTA'/);
+  assert.match(ganancia, /calcularGanancia/);
 });
 
 
@@ -1152,9 +1153,10 @@ test('reabrir caja y corregir fuente de pago de liquidación', () => {
 });
 
 test('ganancia: retiros no son gasto y diciembre es la vista principal', () => {
+  assert.match(readFileSync('src/lib/ganancia-calculo.js', 'utf8'), /'RETIRO'/);
   for (const f of ['src/modules/ganancia.js', 'src/modules/inicio.js']) {
     const t = readFileSync(f, 'utf8');
-    assert.match(t, /'RETIRO'/);
+    assert.match(t, /calcularGanancia/);
     assert.doesNotMatch(t, /Últimos 30 días/);
   }
   assert.match(readFileSync('src/modules/ganancia.js', 'utf8'), /Archivo · mes anterior/);
@@ -1162,7 +1164,7 @@ test('ganancia: retiros no son gasto y diciembre es la vista principal', () => {
 
 test('panel gerencial: solo mes actual y retiros no son gasto', () => {
   const t = readFileSync('src/modules/panel.js', 'utf8');
-  assert.match(t, /'RETIRO'/);
+  assert.match(t, /calcularGanancia/);
   assert.doesNotMatch(t, /30 días/);
 });
 
@@ -1172,4 +1174,47 @@ test('dejar una venta como fiado revirtiendo el pago con historial', () => {
   assert.match(v, /dejar_venta_como_fiado/);
   assert.match(m, /estado_pago='ANULADO'/);
   assert.match(m, /correcciones_pago_venta/);
+});
+
+test('La ganancia se calcula en un solo lugar y las pantallas lo usan', async () => {
+  const { calcularGanancia, CATEGORIAS_NO_OPERATIVAS } = await import('../src/lib/ganancia-calculo.js');
+  const r = calcularGanancia({
+    ventas: [{ total_venta: 100000, descuento: 5000 }, { total_venta: 50000, descuento: 0 }],
+    detalles: [
+      { tipo_item: 'SERVICIO', cantidad: 1, costo_unitario: 0, comision_generada: 60000 },
+      { tipo_item: 'PRODUCTO', cantidad: 2, costo_unitario: 4000, comision_generada: 0 }
+    ],
+    gastos: [
+      { categoria_gasto: 'OPERATIVO', valor: 10000 },
+      { categoria_gasto: 'INSUMOS', valor: 50000 },
+      { categoria_gasto: 'RETIRO', valor: 173100 },
+      { categoria_gasto: 'COMISIONES', valor: 99999 },
+      { categoria_gasto: 'PRODUCTOS', valor: 99999 },
+      { categoria_gasto: 'DEVOLUCION_VENTA', valor: 99999 }
+    ],
+    obsequios: [{ cantidad: 1, costo_unitario: 3000 }]
+  });
+  assert.equal(r.neto, 150000);
+  assert.equal(r.costoProductos, 8000);
+  assert.equal(r.costoObsequios, 3000);
+  assert.equal(r.comisiones, 60000);
+  assert.equal(r.totalGastosOperativos, 60000, 'solo OPERATIVO e INSUMOS son gasto operativo');
+  assert.equal(r.retiros, 173100, 'el retiro se informa aparte y no resta ganancia');
+  assert.equal(r.ganancia, 150000 - 8000 - 3000 - 60000 - 60000);
+  assert.ok(CATEGORIAS_NO_OPERATIVAS.includes('RETIRO'));
+  assert.deepEqual(calcularGanancia().ganancia, 0);
+  for (const f of ['ganancia', 'panel', 'inicio']) {
+    // en inicio.js solo cuenta la parte activa (la copia vieja tras el segundo `export` nunca se ejecuta)
+    const src = readFileSync(resolve(root, `src/modules/${f}.js`), 'utf8').split('export function crearModuloInicio(')[0];
+    assert.match(src, /calcularGanancia/, `${f}.js debe usar el cálculo único`);
+    assert.doesNotMatch(src, /\['COMISIONES',\s*'PRODUCTOS',\s*'DEVOLUCION_VENTA',\s*'RETIRO'\]/, `${f}.js no debe repetir la lista de categorías`);
+  }
+  assert.match(readFileSync(resolve(root, 'sw.js'), 'utf8'), /src\/lib\/ganancia-calculo\.js/);
+});
+
+test('Existe la prueba de humo de ventas y se ejecuta con rollback', () => {
+  const sql = readFileSync(resolve(root, 'supabase/tests/smoke_registrar_venta.sql'), 'utf8');
+  assert.match(sql, /SMOKE_OK/);
+  assert.match(sql, /registrar_venta_transaccional/);
+  assert.match(sql, /raise exception 'SMOKE_OK/, 'debe terminar con excepción para revertir todo');
 });

@@ -1,5 +1,6 @@
 // Panel gerencial: KPIs con comparación, tendencia, composición, rankings, horas pico y lecturas automáticas.
 import { inyectarEstilos, abrirDetalle, compacto, lineaSVG, activarTooltip, donutSVG, barrasVSVG } from './ui.js';
+import { calcularGanancia } from '../lib/ganancia-calculo.js';
 export function crearModuloPanel(deps) {
  const { $, dlg, sb, S, esc, dinero, bonito, toast, traducir, porConfirmar } = deps;
  const PER = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Semana'], ['mes', 'Mes'], ['custom', 'Archivo']];
@@ -38,9 +39,10 @@ export function crearModuloPanel(deps) {
   const dentro = (t, x, y) => { const m = new Date(t).getTime(); return m >= x && m < y; };
   const calc = (x, y) => {
    const V = rv.data.filter(v => dentro(v.fecha_hora, x, y)), D = rd.data.filter(d => dentro(d.ventas.fecha_hora, x, y)), P = rp.data.filter(p => dentro(p.fecha_hora, x, y)),
-    G = rg.data.filter(g => dentro(g.fecha_hora, x, y) && !['COMISIONES', 'PRODUCTOS', 'DEVOLUCION_VENTA', 'RETIRO'].includes(g.categoria_gasto)), C = rc.data.filter(c => dentro(c.inicio, x, y)), O = ro.data.filter(o => dentro(o.fecha_hora, x, y));
-   const neto = suma(V, v => v.total_venta), com = suma(D, d => d.comision_generada), costo = suma(D.filter(d => d.tipo_item === 'PRODUCTO'), d => d.costo_unitario * d.cantidad) + suma(O, o => o.cantidad * o.costo_unitario), gas = suma(G, g => g.valor);
-   return { V, D, P, G, C, O, neto, com, costo, gas, gan: neto - com - costo - gas, rec: suma(P, p => p.valor_pago), ticket: V.length ? neto / V.length : 0, atend: C.filter(c => c.estado === 'ATENDIDA').length, noshow: C.filter(c => c.estado === 'NO_ASISTIO').length };
+    Gtodos = rg.data.filter(g => dentro(g.fecha_hora, x, y)), C = rc.data.filter(c => dentro(c.inicio, x, y)), O = ro.data.filter(o => dentro(o.fecha_hora, x, y));
+   const K = calcularGanancia({ ventas: V, detalles: D, gastos: Gtodos, obsequios: O }), G = K.gastosOperativos;
+   const neto = K.neto, com = K.comisiones, costo = K.costoProductos + K.costoObsequios, gas = K.totalGastosOperativos;
+   return { V, D, P, G, C, O, neto, com, costo, gas, gan: K.ganancia, rec: suma(P, p => p.valor_pago), ticket: V.length ? neto / V.length : 0, atend: C.filter(c => c.estado === 'ATENDIDA').length, noshow: C.filter(c => c.estado === 'NO_ASISTIO').length };
   };
   const c = calc(a.getTime(), b.getTime()), p = calc(pa.getTime(), pb.getTime());
   const margen = c.neto ? c.gan / c.neto * 100 : 0, cartera = suma(rcar.data, v => v.saldo_pendiente);

@@ -155,3 +155,10 @@ Pruebas manuales pendientes para certificar el cierre integral:
 - Pagos a proveedores y liquidaciones desde Caja, Efectivo oficina y Nequi.
 - Anulación de venta con devolución de stock y verificación separada del efectivo realmente reembolsado.
 - Conciliación posterior y comparación de saldos de Efectivo oficina y Nequi con los saldos reales.
+
+## Antes de publicar cambios que toquen la base de datos (obligatorio)
+
+1. **Todo cambio de la base va en `supabase/migrations/` del repositorio** (mismo contenido que se aplica en Supabase). Nada se aplica "solo en vivo".
+2. Ejecutar `supabase/tests/smoke_registrar_venta.sql` completo en Supabase (SQL editor o `execute_sql`). Registra una venta pagada y una fiada con la función real y revierte todo. **Debe terminar con el error `SMOKE_OK ...`**. Cualquier otro error (`SMOKE_FALLO`, un error de columna, etc.) significa que **no se debe publicar**: el negocio no podría cobrar.
+3. `npm test` debe pasar.
+4. El cálculo de ganancia vive solo en `src/lib/ganancia-calculo.js`. Las pantallas (Ganancia neta, panel gerencial, Inicio) lo importan; no se vuelve a copiar la fórmula.
