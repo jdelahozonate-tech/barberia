@@ -282,6 +282,8 @@ function prepararLiquidacion(id,p,cajaAbierta){
   if(c===null||o===null||n===null){$('#liq-caja-disp').textContent='No fue posible consultar una o más fuentes. No se habilitará el pago hasta verificar los saldos.';$('#liq-oficina-disp').textContent='Verifica la conexión y vuelve a abrir la liquidación.';$('#liq-nequi-disp').textContent='';return}
   efectivoCaja=c;saldoOficinaActual=o;saldoNequi=n;
   $('#liq-caja-disp').textContent='Disponible: '+dinero(efectivoCaja);$('#liq-oficina-disp').textContent='Disponible: '+dinero(saldoOficinaActual);$('#liq-nequi-disp').textContent='Disponible: '+dinero(saldoNequi);saldosCargados=true;calc();
+  // Por defecto se paga desde la Caja del turno (si está abierta y tiene efectivo); se puede cambiar.
+  if(cajaAbierta&&Number(efectivoCaja)>0&&['liq-caja','liq-oficina','liq-nequi'].every(i=>!Number($('#'+i).value))){$('#liq-caja').value=Math.min(calc().total,Number(efectivoCaja));calc()}
  }).catch(()=>{});
  const calc=()=>{
   const descuento=Number($('#liq-descuento').value)||0,pc=Number($('#liq-caja').value)||0,po=Number($('#liq-oficina').value)||0,pn=Number($('#liq-nequi').value)||0;
@@ -299,6 +301,7 @@ function prepararLiquidacion(id,p,cajaAbierta){
   if([x.pc,x.po,x.pn].some(v=>!Number.isFinite(v)||v<0)||x.pagado>x.total)return toast('Los pagos no pueden ser negativos ni superar el neto.',true);
   if(x.pc>0&&!cajaAbierta)return toast('No hay caja abierta para usar efectivo del cajón.',true);
   if(x.pc>Number(efectivoCaja??0)||x.po>Number(saldoOficinaActual??0)||x.pn>Number(saldoNequi??0))return toast('Una de las fuentes no tiene saldo suficiente. Revisa los disponibles.',true);
+  if(cajaAbierta&&x.po>0&&Number(efectivoCaja)>=x.po&&!confirm('Hay una caja abierta con '+dinero(efectivoCaja)+' disponibles, pero vas a pagar '+dinero(x.po)+' desde Efectivo oficina. ¿Seguro que quieres pagar desde la oficina y no desde la caja?'))return;
   b.disabled=true;const descuentos=x.descuento>0?[{valor:x.descuento,motivo}]:[];
   const{data,error}=await sb.rpc('liquidar_barbero_con_fuentes',{p_barbero_id:id,p_fecha:$('#liq-fecha').value,p_descuentos:descuentos,p_pago_caja:x.pc,p_pago_oficina:x.po,p_pago_nequi:x.pn,p_observaciones:$('#liq-observaciones')?.value?.trim()||null});
   if(error){b.disabled=false;return toast(traducir(error.message),true)}

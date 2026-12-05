@@ -78,7 +78,9 @@ test('Agenda bloquea citas y reprogramaciones con fecha u hora pasada', () => {
 
 test('Ventas genera y comparte el comprobante como imagen JPG, no como PDF', () => {
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
-  assert.match(ventas, /Registrar saldo pendiente \(fiado\)/);
+  assert.match(ventas, /¿El cliente pagó\?/);
+  assert.match(ventas, /No, queda fiado/);
+  assert.match(ventas, /Ya hay una venta igual/);
   assert.match(ventas, /async function generarImagenComprobante/);
   assert.match(ventas, /async function cargarLogoComprobante/);
   assert.match(ventas, /function imagenComprobante\(datosVenta,logo\)/);
@@ -149,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v56/);
+  assert.match(sw, /barberia-v57/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -592,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v56/);
+  assert.match(sw, /barberia-v57/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -713,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v56/);
+  assert.match(sw, /barberia-v57/);
 });
 
 
@@ -1244,4 +1246,12 @@ test('panel gerencial muestra cumpleaños y el mensaje de cita es solo informati
   assert.doesNotMatch(wa, /cita\.html/, 'el mensaje de la cita no lleva enlace de confirmar/cambiar');
   assert.doesNotMatch(wa, /hazlo aquí|Confirma, cancela/);
   assert.match(readFileSync(resolve(root, 'sw.js'), 'utf8'), /src\/lib\/cumpleanos\.js/);
+});
+
+test('venta segura, liquidación desde caja por defecto y alerta de comisión en cero', () => {
+  const fin = readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8');
+  assert.match(fin, /Por defecto se paga desde la Caja del turno/);
+  assert.match(fin, /vas a pagar .* desde Efectivo oficina/);
+  const panel = readFileSync(resolve(root, 'src/modules/panel.js'), 'utf8');
+  assert.match(panel, /Comisión en \$0/);
 });
