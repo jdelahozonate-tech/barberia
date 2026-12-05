@@ -2,9 +2,10 @@
 import { inyectarEstilos, abrirDetalle, compacto, lineaSVG, activarTooltip, donutSVG, barrasVSVG } from './ui.js';
 import { calcularGanancia } from '../lib/ganancia-calculo.js';
 import { proximosCumpleanos } from '../lib/cumpleanos.js';
+import { compartirTarjetaCumple } from '../lib/tarjeta-cumple.js';
 export function crearModuloPanel(deps) {
  const { $, dlg, sb, S, esc, dinero, bonito, toast, traducir, porConfirmar } = deps;
- const PER = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Semana'], ['mes', 'Mes'], ['custom', 'Archivo']];
+ const PER = [['hoy', 'Hoy'], ['custom', 'Personalizado']];
  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
  const suma = (a, f) => a.reduce((s, x) => s + Number(f(x) || 0), 0);
  const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], COL = { gan: '#167d68', ven: '#2f6fd1', rec: '#7b5cd6', gas: '#e2a04b', com: '#c9533d', cos: '#94a3b8' };
@@ -20,7 +21,7 @@ export function crearModuloPanel(deps) {
  const delta = (a, b, inv) => { if (!b) return a ? '<span class="rx-delta n">Nuevo</span>' : '<span class="rx-delta n">—</span>'; const p = (a - b) / Math.abs(b) * 100, bueno = inv ? p <= 0 : p >= 0; return `<span class="rx-delta ${Math.abs(p) < .5 ? 'n' : bueno ? '' : 'd'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(0)}%</span>`; };
  async function panel() {
   inyectarEstilos(); porConfirmar && porConfirmar();
-  const hoyD = new Date(), nid = S.perfil.negocio_id, k = S.rg2 || 'mes', main = $('#main'), [a, b] = rango(k, S.ra2, S.rb2), len = b - a, pa0 = new Date(a.getTime() - len), pa = (k === 'custom' || pa0 >= new Date(hoyD.getFullYear(), hoyD.getMonth(), 1)) ? pa0 : a, pb = a;
+  const hoyD = new Date(), nid = S.perfil.negocio_id, k = S.rg2 === 'custom' ? 'custom' : 'hoy', main = $('#main'), [a, b] = rango(k, S.ra2, S.rb2), len = b - a, pa0 = new Date(a.getTime() - len), pa = (k === 'custom' || pa0 >= new Date(hoyD.getFullYear(), hoyD.getMonth(), 1)) ? pa0 : a, pb = a;
   const nombre = (PER.find(x => x[0] === k) || [])[1] || '';
   const cab = `<div class="rx-nav" style="margin-top:0"><div class="rx-chips" role="tablist">${PER.map(([v, l]) => `<button type="button" class="rx-chip${v === k ? ' on' : ''}" data-p="${v}">${l}</button>`).join('')}</div>${k === 'custom' ? `<input type="date" id="pn-a" value="${S.ra2 || iso(new Date())}"><input type="date" id="pn-b" value="${S.rb2 || S.ra2 || iso(new Date())}">` : ''}</div>`;
   main.innerHTML = `<section class="rx"><div class="rx-hero"><div class="rx-kick">DH Barber · Panel gerencial</div><h2 class="rx-title">${esc(S.negocio?.nombre || 'Mi barbería')}</h2><div class="rx-date">Analizando datos…</div><div style="margin-top:14px">${cab}</div></div></section>`;
@@ -151,15 +152,20 @@ export function crearModuloPanel(deps) {
   async function cumples() {
    const caja = $('#pn-cumple'); if (!caja) return;
    const cab = n => `<h3>🎂 Cumpleaños próximos <span style="background:${n ? '#fff1c9' : '#eef2f7'};border-radius:999px;padding:2px 10px;font-size:13px">${n}</span></h3>`;
-   const { data, error } = await sb.from('clientes').select('id,nombre,telefono,fecha_nacimiento').eq('negocio_id', nid).eq('estado', 'ACTIVO').not('fecha_nacimiento', 'is', null).limit(5000);
+   const { data, error } = await sb.from('clientes').select('id,nombre,telefono,fecha_nacimiento,foto_url').eq('negocio_id', nid).eq('estado', 'ACTIVO').not('fecha_nacimiento', 'is', null).limit(5000);
    if (!$('#pn-cumple')) return;
    if (error) { caja.innerHTML = cab(0) + '<p class="rx-sub">No se pudieron cargar los cumpleaños. Revisa tu conexión.</p>'; return; }
    const zona = S.negocio?.zona_horaria || 'America/Bogota', hoy = new Intl.DateTimeFormat('en-CA', { timeZone: zona }).format(new Date());
    const lista = proximosCumpleanos(data, hoy, 30), neg = S.negocio?.nombre || 'DH BARBER', cuando = n => n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : 'En ' + n + ' días';
    const msg = nom => 'Hola ' + nom + ', ¡feliz cumpleaños de parte de ' + neg + '! 🎂 Queremos regalarte un corte básico y 50% de descuento en los demás servicios de la barbería. Pásate cuando quieras y reclama tu regalo.';
    const fila = x => { const tel = String(x.c.telefono || '').replace(/\D/g, ''), num = tel.length === 10 ? '57' + tel : tel, nom = String(x.c.nombre || '').trim() || 'cliente', f = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(x.f));
-    return `<div class="rx-row" style="cursor:default${x.dias <= 2 ? ';background:#fff8e6;border-radius:8px;padding-left:8px;padding-right:8px' : ''}"><span><b>${cuando(x.dias)}</b> · ${esc(f)}<br><small>${esc(nom)}${tel ? ' · ' + esc(x.c.telefono) : ' · Sin teléfono'}</small></span>${num.length >= 7 ? `<a class="btn sec" style="text-decoration:none;white-space:nowrap" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg(nom))}">WhatsApp</a>` : ''}</div>`; };
+    return `<div class="rx-row" style="cursor:default${x.dias <= 2 ? ';background:#fff8e6;border-radius:8px;padding-left:8px;padding-right:8px' : ''}"><span><b>${cuando(x.dias)}</b> · ${esc(f)}<br><small>${esc(nom)}${tel ? ' · ' + esc(x.c.telefono) : ' · Sin teléfono'}</small></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn" data-tarjeta="${x.c.id}" style="white-space:nowrap">🎁 Tarjeta</button>${num.length >= 7 ? `<a class="btn sec" style="text-decoration:none;white-space:nowrap" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg(nom))}">Solo texto</a>` : ''}</span></div>`; };
    caja.innerHTML = cab(lista.length) + '<p class="rx-sub">Próximo mes · Regalo: corte básico + 50% de descuento en otros servicios</p>' + (lista.length ? lista.map(fila).join('') : '<p class="rx-empty">No hay cumpleaños en el próximo mes. La fecha se guarda en la ficha de cada cliente.</p>');
+   caja.querySelectorAll('[data-tarjeta]').forEach(b => b.onclick = async () => {
+    const x = lista.find(y => y.c.id === b.dataset.tarjeta); if (!x) return; const nom = String(x.c.nombre || '').trim() || 'cliente', ant = b.textContent; b.disabled = true; b.textContent = 'Creando…';
+    try { await compartirTarjetaCumple({ nombre: nom, telefono: x.c.telefono, fotoUrl: x.c.foto_url, logoUrl: S.negocio?.logo_url || './logo-dhbarber.png', negocio: neg, regalo: 'Regalo: corte básico + 50% de descuento en otros servicios', mensaje: msg(nom), toast }); }
+    catch (e) { toast('No se pudo crear la tarjeta: ' + (e?.message || e), true); }
+    b.disabled = false; b.textContent = ant; });
   }
   function bind() {
    document.querySelectorAll('.rx [data-p]').forEach(e => e.onclick = () => { S.rg2 = e.dataset.p; panel(); });
