@@ -121,22 +121,23 @@ async function nuevaVenta(pre,tipo='MIXTA'){
   if(existente?.length)return toast('Esta cita ya tiene una venta asociada.',true);
  }
  if(!esBarbero){const{data:cajaInicial,error:errorCajaInicial}=await sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle();if(errorCajaInicial)return toast(traducir(errorCajaInicial.message),true);if(!cajaInicial?.id)return toast('Para registrar una venta, primero abre la caja.',true)}
- const consultas=[['clientes','id,nombre'],['barberos','id,nombre,modelo_pago,porcentaje_comision'],['servicios','id,nombre,precio'],['productos','id,nombre,precio_venta,costo_unitario,vendible'],['cuentas','id,nombre,detalle,tipo,estado']].filter(([t])=>!esBarbero||t!=='productos');
+ const consultas=[['clientes','id,nombre'],['barberos','id,nombre,modelo_pago,porcentaje_comision'],['servicios','id,nombre,precio'],['productos','id,nombre,precio_venta,costo_unitario,vendible,control_stock'],['cuentas','id,nombre,detalle,tipo,estado']].filter(([t])=>!esBarbero||t!=='productos');
  const respuestas=await Promise.all(consultas.map(([t,campos])=>{let q=sb.from(t).select(campos).eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO');if(t==='productos')q=q.eq('vendible',true);return q.order('nombre')}));
  const fallo=respuestas.find(r=>r.error);if(fallo)return toast(traducir(fallo.error.message),true);
  const[cl,barberosCargados,se,productosCargados=[],cuentasCargadas=[]]=respuestas.map(r=>r.data||[]),ba=esBarbero?barberosCargados.filter(x=>x.id===S.perfil.barbero_id):barberosCargados,pr=esBarbero?[]:productosCargados,cu=cuentasCargadas.filter(x=>x.tipo==='NEQUI'&&x.estado==='ACTIVO');
  if(!se.length&&!pr.length)return toast('Primero crea un servicio o un producto.',true);
  const todos=[...se.map(x=>({k:'s:'+x.id,n:x.nombre,p:Number(x.precio)})),...pr.map(x=>({k:'p:'+x.id,n:x.nombre,p:Number(x.precio_venta)}))];
  const items=todos.filter(x=>tipo==='PRODUCTOS'?x.k.startsWith('p:'):tipo==='SERVICIOS'?x.k.startsWith('s:'):true);
- if(!items.length)return toast(tipo==='PRODUCTOS'?'No hay productos activos para vender.':'No hay servicios activos para vender.',true);
+ if(!items.length&&(esBarbero||tipo!=='PRODUCTOS'))return toast(tipo==='PRODUCTOS'?'No hay productos activos para vender.':'No hay servicios activos para vender.',true);
  if(pre?.servicio_id&&!items.some(x=>x.k==='s:'+pre.servicio_id))return toast('El servicio de esta cita ya no está activo. Revisa el catálogo antes de cobrar.',true);
  const op=a=>a.map(o=>`<option value="${o.id}">${esc(o.nombre)}</option>`).join('');
- const lin=()=>`<div class="ln edit-ln" style="grid-template-columns:minmax(0,1fr) 68px 34px;align-items:center"><select aria-label="Ítem">${items.map(i=>`<option value="${i.k}">${esc(i.n)}, ${dinero(i.p)}</option>`).join('')}</select><input type="number" min="1" value="1" inputmode="numeric" aria-label="Cantidad"><button type="button" class="btn sec rm" aria-label="Quitar ítem">×</button></div>`;
+ const lin=()=>!items.length?'':`<div class="ln edit-ln" style="grid-template-columns:minmax(0,1fr) 68px 34px;align-items:center"><select aria-label="Ítem">${items.map(i=>`<option value="${i.k}">${esc(i.n)}, ${dinero(i.p)}</option>`).join('')}</select><input type="number" min="1" value="1" inputmode="numeric" aria-label="Cantidad"><button type="button" class="btn sec rm" aria-label="Quitar ítem">×</button></div>`;
  const pl=()=>`<div class="ln"><select aria-label="Método de pago"><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA">Transferencia · Nequi</option></select><input type="number" min="0" inputmode="decimal" aria-label="Valor recibido"><select class="cu" hidden style="grid-column:1/-1" aria-label="Cuenta donde entró el pago"><option value="">Elige la cuenta donde entró</option>${cu.map(x=>`<option value="${x.id}">${esc(x.nombre)}${x.detalle?' ('+esc(x.detalle)+')':''}</option>`).join('')}</select></div>`;
  dlg.innerHTML=`<form id="df"><h2>${pre?.cita_id?'Cobrar cita':tipo==='PRODUCTOS'?'Venta de productos':tipo==='SERVICIOS'?'Venta de servicios':'Nueva venta'}</h2>
  <label for="v1">Cliente</label><select id="v1" name="cliente_id"><option value="">Cliente de paso (sin registro)</option>${op(cl)}</select>${esBarbero?'<small class="mute">Si el cliente no está registrado, déjalo como cliente de paso.</small>':''}
  ${esBarbero?'<input type="hidden" id="v2" name="barbero_id" value="'+esc(S.perfil.barbero_id||'')+'">':'<label for="v2">Barbero</label><select id="v2" name="barbero_id"><option value="">Sin barbero</option>'+op(ba)+'</select>'}
  <label>${esBarbero?'Servicio':'Servicios y productos'}</label><div id="lns">${lin()}</div><button type="button" class="link" id="ad">Agregar otro ítem</button>
+ ${esBarbero||tipo==='SERVICIOS'?'':'<details id="sinv" style="margin:8px 0"'+(items.length?'':' open')+'><summary>＋ Vender un producto sin inventario</summary><small class="mute">Para productos que aún no están cargados en el inventario. No descuenta existencias.</small><label for="sn">Producto</label><input id="sn" maxlength="80" placeholder="Ej. Cera, shampoo" autocomplete="off"><label for="sv">Valor de venta ($)</label><input id="sv" type="number" min="1" step="1" inputmode="numeric"><label for="sc">Lo que te costó ($) <span class="mute">(opcional)</span></label><input id="sc" type="number" min="0" step="1" inputmode="numeric"><small class="mute">Si no pones el costo, la ganancia de este producto se cuenta completa.</small><button type="button" class="btn sec" id="sa" style="margin-top:8px">Agregar a la venta</button></details>'}
  <label for="v3">Descuento</label><input id="v3" name="descuento" type="number" min="0" value="0" inputmode="decimal">
  <p class="tot" id="tt"></p>
  ${esBarbero?'<div class="info" style="margin:12px 0">El cobro del servicio quedará pendiente para que caja o administración registre el pago.</div>':'<label>Pagos recibidos</label><div id="pgs">'+pl()+'</div><button type="button" class="link" id="ap">Agregar otro método de pago</button>'+(S.negocio.permitir_saldos?'<div id="pregpago" style="margin-top:10px"><label>¿El cliente pagó?</label><div style="display:flex;gap:8px"><button type="button" class="btn" id="pg-si" aria-pressed="true" style="flex:1">Sí, pagó</button><button type="button" class="btn sec" id="pg-no" aria-pressed="false" style="flex:1">No, queda fiado</button></div><input type="checkbox" id="vfiado" hidden></div>':'')+'<p class="mute" id="fl"></p>'}
@@ -155,6 +156,25 @@ async function nuevaVenta(pre,tipo='MIXTA'){
   document.querySelectorAll('#pgs .ln input').forEach((i,n)=>{if(siPago){if(n===0){delete i.dataset.m}else i.value=''}else{i.value='';i.dataset.m=1}});ref()};
  if($('#pg-si'))$('#pg-si').onclick=()=>elegirPago(true);if($('#pg-no'))$('#pg-no').onclick=()=>elegirPago(false);
  $('#ad').onclick=()=>{$('#lns').insertAdjacentHTML('beforeend',lin());ref()};
+ // Producto sin inventario: se guarda en el catálogo con «controlar existencias» apagado y se agrega a la venta con el valor escrito.
+ const sa=$('#sa');if(sa){for(const id of ['sn','sv','sc'])$('#'+id).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sa.click()}};
+  sa.onclick=async()=>{const nombre=($('#sn').value||'').trim().replace(/\s+/g,' '),valor=Number($('#sv').value),costo=$('#sc').value===''?0:Number($('#sc').value);
+   if(nombre.length<2)return toast('Escribe el nombre del producto.',true);
+   if(!Number.isFinite(valor)||valor<=0)return toast('Escribe el valor de venta.',true);
+   if(!Number.isFinite(costo)||costo<0)return toast('El costo no puede ser negativo.',true);
+   sa.disabled=true;
+   try{let p=pr.find(x=>String(x.nombre).trim().toLowerCase()===nombre.toLowerCase());
+    if(p&&p.control_stock!==false)return toast('«'+p.nombre+'» ya está en el inventario. Elígelo en la lista de ítems.',true);
+    if(p&&Number(p.precio_venta)!==valor&&[...document.querySelectorAll('#lns .ln select')].some(s=>s.value==='p:'+p.id))return toast('Ya agregaste «'+p.nombre+'» con otro valor en esta venta. Usa otro nombre (por ejemplo «'+p.nombre+' grande»).',true);
+    if(p){const cambios={};if(Number(p.precio_venta)!==valor)cambios.precio_venta=valor;if(costo>0&&Number(p.costo_unitario)!==costo)cambios.costo_unitario=costo;
+     if(Object.keys(cambios).length){const{error}=await sb.from('productos').update(cambios).eq('id',p.id).eq('negocio_id',S.perfil.negocio_id);if(error)throw error;Object.assign(p,cambios)}}
+    else{const{data,error}=await sb.from('productos').insert({negocio_id:S.perfil.negocio_id,nombre,categoria:'Sin inventario',tipo_inventario:'PRODUCTO_VENTA',unidad_medida:'unidad',vendible:true,control_stock:false,precio_venta:valor,costo_unitario:costo,stock_minimo:0,estado:'ACTIVO'}).select('id,nombre,precio_venta,costo_unitario,vendible,control_stock').single();if(error)throw error;p=data;pr.push(p)}
+    const it={k:'p:'+p.id,n:p.nombre,p:Number(p.precio_venta)},ix=items.findIndex(x=>x.k===it.k),tx=todos.findIndex(x=>x.k===it.k);
+    if(ix>=0)items[ix]=it;else items.push(it);if(tx>=0)todos[tx]=it;else todos.push(it);
+    document.querySelectorAll('#lns .ln select').forEach(s=>{const txt=it.n+', '+dinero(it.p),o=[...s.options].find(o=>o.value===it.k);if(o)o.textContent=txt;else s.add(new Option(txt,it.k))});
+    $('#lns').insertAdjacentHTML('beforeend',lin());[...document.querySelectorAll('#lns .ln select')].pop().value=it.k;
+    $('#sn').value='';$('#sv').value='';$('#sc').value='';ref();toast('Producto agregado a la venta.')
+   }catch(e){toast(traducir(e?.message||String(e)),true)}finally{sa.disabled=false}}}
  $('#lns').onclick=e=>{if(e.target.classList.contains('rm')){if(document.querySelectorAll('#lns .ln').length===1)return toast('La venta debe tener al menos un ítem.',true);e.target.closest('.ln').remove();ref()}};
  const agregarPago=$('#ap');if(agregarPago)agregarPago.onclick=()=>{const rec=pagos().reduce((s,x)=>s+x.v,0);$('#pgs').insertAdjacentHTML('beforeend',pl());$('#pgs .ln:last-child input').value=Math.max(0,calc().t-rec)||'';ref()};ref();
  if(pre){$('#v1').value=pre.cliente_id||'';$('#v2').value=pre.barbero_id||'';const ls=()=>document.querySelectorAll('#lns .ln select');if(pre.servicio_id)ls()[0].value='s:'+pre.servicio_id;if(pre.fee&&items.some(x=>x.k==='s:'+pre.fee)){$('#ad').click();ls()[1].value='s:'+pre.fee}ref()}

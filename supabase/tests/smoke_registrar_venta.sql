@@ -8,7 +8,7 @@ declare
   neg uuid := '8bc917cd-8c50-49b0-a56d-eca06747d29d';
   adm uuid := 'a9f83dea-6332-4ac2-aa23-1f770bff9e99';
   s record; b uuid; c uuid; v1 uuid; v2 uuid; j1 jsonb; j2 jsonb;
-  r1 record; r2 record; caja_ok boolean; caja_nueva uuid;
+  r1 record; r2 record; r3 record; j3 jsonb; v3 uuid; prod uuid; movs int; caja_ok boolean; caja_nueva uuid;
 begin
   perform set_config('request.jwt.claims', json_build_object('sub',adm,'role','authenticated')::text, true);
   select exists(select 1 from cajas where negocio_id=neg and estado_caja='ABIERTA') into caja_ok;
@@ -43,5 +43,17 @@ begin
   if r2.estado_venta<>'PENDIENTE' or r2.saldo_pendiente<>s.precio then
     raise exception 'SMOKE_FALLO fiada: %', row_to_json(r2); end if;
 
-  raise exception 'SMOKE_OK pagada=% fiada=%', r1.estado_venta, r2.estado_venta;
+  -- 3) producto SIN inventario (control_stock=false): se vende sin existencias y no mueve inventario
+  insert into productos(negocio_id,nombre,categoria,tipo_inventario,unidad_medida,vendible,control_stock,precio_venta,costo_unitario,stock_minimo,estado)
+    values (neg,'SMOKE producto sin inventario','Sin inventario','PRODUCTO_VENTA','unidad',true,false,23000,0,0,'ACTIVO') returning id into prod;
+  j3 := registrar_venta_transaccional(null,b,0,null,
+    jsonb_build_array(jsonb_build_object('tipo_item','PRODUCTO','servicio_id',null,'producto_id',prod,'cantidad',1)),
+    jsonb_build_array(jsonb_build_object('metodo_pago','EFECTIVO','valor_pago',23000,'cuenta_id',null)));
+  v3 := (j3->>'venta_id')::uuid;
+  select estado_venta,total_venta,total_pagado,saldo_pendiente into r3 from ventas where id=v3;
+  select count(*) into movs from movimientos_inventario where venta_id=v3;
+  if r3.estado_venta<>'PAGADA' or r3.total_venta<>23000 or movs<>0 then
+    raise exception 'SMOKE_FALLO producto sin inventario: % movs=%', row_to_json(r3), movs; end if;
+
+  raise exception 'SMOKE_OK pagada=% fiada=% sin_inventario=%', r1.estado_venta, r2.estado_venta, r3.estado_venta;
 end $$;
