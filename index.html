@@ -850,7 +850,18 @@ const inicio = () => ADM.includes(S.perfil.rol) ? panel() : inicioBase();
 /* ---------- Inicio ---------- */
 sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')pantallaAuth()});
 (async()=>{const{data:{session}}=await sb.auth.getSession();session?cargar():pantallaAuth()})();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+ const habiaControlador=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{});
+ // Cuando se instala una versión nueva, avisa (no recarga sola para no perder una venta a medias).
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(!habiaControlador||document.getElementById('aviso-version'))return;
+  const d=document.createElement('div');d.id='aviso-version';d.setAttribute('role','status');
+  d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#101b2e;color:#fff;border:2px solid #E8B84A;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font:600 15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)';
+  d.innerHTML='<span>Hay una versión nueva de la app.</span><button type="button" style="background:#E8B84A;color:#101b2e;border:0;border-radius:8px;padding:9px 14px;font:700 15px system-ui,sans-serif">Actualizar</button>';
+  d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d);
+ });
+}
 </script>
 </body>
 </html>
