@@ -197,7 +197,7 @@ async function nuevaVenta(pre,tipo='MIXTA'){
    producto_id:l.i.k[0]==='p'?l.i.k.slice(2):null,
    cantidad:l.q
   }));
-  const{error}=await sb.rpc('registrar_venta_transaccional',{
+  const{data:resVenta,error}=await sb.rpc('registrar_venta_transaccional',{
    p_cliente_id:f.cliente_id||null,
    p_barbero_id:f.barbero_id||null,
    p_descuento:c.ds,
@@ -206,6 +206,11 @@ async function nuevaVenta(pre,tipo='MIXTA'){
    p_pagos:PG.map(x=>({metodo_pago:x.m,valor_pago:x.v,cuenta_id:x.c}))
   });
   if(error){guardando=false;if(boton)boton.disabled=false;return toast(traducir(error.message),true)}
+  if(pre?.atencion_id){
+   const{error:errorAtencion}=await sb.rpc('marcar_atencion_cobrada',{p_atencion:pre.atencion_id,p_venta:resVenta?.venta_id});
+   dlg.close();toast(errorAtencion?'Venta registrada, pero no se pudo cerrar el turno: '+traducir(errorAtencion.message):'Venta registrada',!!errorAtencion);
+   if(typeof pre.alCobrar==='function')pre.alCobrar();else ventas();return;
+  }
   dlg.close();toast(esBarbero?'Cobro asignado. Queda pendiente de pago en caja.':'Venta registrada');ventas()};
 }
 async function editarVenta(v, actuales){

@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v61/);
+  assert.match(sw, /barberia-v62/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -505,7 +505,7 @@ test('la interfaz reserva edición administrativa de catálogos, citas, ventas y
   assert.ok(equipo.includes('Solo administración puede invitar usuarios.'));
   assert.ok(inicio.includes('Exportar CSV'));
   assert.ok(inicio.includes('informe-barberia-'));
-  assert.ok(index.includes('m[2]===2?ADM.includes(S.perfil.rol)'));
+  assert.ok(index.includes('(!m[2]||ADM.includes(S.perfil.rol))'));
 });
 
 
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v61/);
+  assert.match(sw, /barberia-v62/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v61/);
+  assert.match(sw, /barberia-v62/);
 });
 
 
@@ -1297,4 +1297,32 @@ test('producto: el control de existencias es visible desde el inicio y explica q
   assert.match(form, /id="ayuda-control"/);
   assert.match(form, /id="bloque-stock"/);
   assert.match(form, /nuevo&&f\.control_stock\?Number\(f\.stock_inicial/, 'sin control no se crean existencias iniciales');
+});
+
+test('modo caja central: interruptor por barbería, atenciones y bloqueo del barbero solo cuando está activo', () => {
+  const sql = readFileSync(resolve(root, 'supabase/migrations/20261206200000_modo_caja_central_atenciones.sql'), 'utf8');
+  assert.match(sql, /modo_caja_central boolean not null default false/, 'apagado por defecto: no cambia a las barberías existentes');
+  assert.match(sql, /where slug = 'destino-barber'/);
+  assert.doesNotMatch(sql, /slug\s*=\s*'dhbarber'/);
+  assert.match(sql, /atenciones_una_en_curso_idx[\s\S]*where estado = 'EN_ATENCION'/);
+  assert.match(sql, /revoke insert, update, delete on public\.atenciones from authenticated/);
+  assert.match(sql, /modo_caja_central\)\s*then/, 'el trigger solo actúa si el interruptor está activo');
+  for (const f of ['iniciar_atencion', 'terminar_atencion', 'cancelar_atencion', 'marcar_atencion_cobrada'])
+    assert.match(sql, new RegExp('function public\\.' + f));
+});
+
+test('modo caja central: menú del barbero, caja abierta obligatoria y venta enlazada al turno', () => {
+  const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+  const v = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  const t = readFileSync(resolve(root, 'src/modules/turnos.js'), 'utf8');
+  assert.match(html, /\['misservicios','resumen','miscom','miperfil'\]/, 'el barbero solo ve sus servicios, resumen, comisiones y perfil');
+  assert.match(html, /\['agenda','crearcliente','ventas','resumen','miscom','miperfil'\]/, 'sin el interruptor el menú del barbero no cambia');
+  assert.match(html, /OPERATIVAS_CAJA=\['turnos','ventas','agenda'\]/);
+  assert.match(html, /estado_caja','ABIERTA'/);
+  assert.match(html, /m\[0\]!=='turnos'\|\|cc/, 'Turnos no aparece en barberías sin el interruptor');
+  assert.match(v, /marcar_atencion_cobrada/);
+  assert.match(t, /iniciar_atencion/);
+  assert.match(t, /terminar_atencion/);
+  assert.match(t, /ausencias_barbero/);
+  assert.match(t, /Servicio realizado/);
 });
