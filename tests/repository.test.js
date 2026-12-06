@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v60/);
+  assert.match(sw, /barberia-v61/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v60/);
+  assert.match(sw, /barberia-v61/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v60/);
+  assert.match(sw, /barberia-v61/);
 });
 
 
@@ -1286,4 +1286,15 @@ test('la app avisa cuando hay una versión nueva', () => {
   assert.match(html, /controllerchange/);
   assert.match(html, /Hay una versión nueva de la app/);
   assert.match(html, /r\.update\(\)/);
+});
+
+test('producto: el control de existencias es visible desde el inicio y explica qué hace', () => {
+  const p = readFileSync(resolve(root, 'src/modules/productos.js'), 'utf8');
+  const form = p.slice(p.indexOf('async function productoForm'));
+  const iDet = form.indexOf('<details class="mas-opciones"'), iCtl = form.indexOf('name="control_stock"');
+  assert.ok(iCtl > 0 && iCtl < iDet, 'el control de existencias no debe estar dentro de «Más opciones»');
+  assert.match(form, /Llevar la cuenta de cuántas unidades tengo/);
+  assert.match(form, /id="ayuda-control"/);
+  assert.match(form, /id="bloque-stock"/);
+  assert.match(form, /nuevo&&f\.control_stock\?Number\(f\.stock_inicial/, 'sin control no se crean existencias iniciales');
 });
