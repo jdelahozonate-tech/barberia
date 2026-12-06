@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v58/);
+  assert.match(sw, /barberia-v59/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v58/);
+  assert.match(sw, /barberia-v59/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v58/);
+  assert.match(sw, /barberia-v59/);
 });
 
 
@@ -1268,4 +1268,15 @@ test('panel solo Hoy y Personalizado; tarjeta de cumpleaños con foto; liquidaci
   assert.match(tarjeta, /navigator\.share/);
   assert.match(readFileSync(resolve(root, 'sw.js'), 'utf8'), /src\/lib\/tarjeta-cumple\.js/);
   assert.match(readFileSync(resolve(root, 'src/modules/finanzas.js'), 'utf8'), /Pago por transferencia \(desde Nequi\)/);
+});
+
+test('venta: producto sin inventario con valor escrito (sin descontar existencias)', () => {
+  const v = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  assert.match(v, /Vender un producto sin inventario/);
+  assert.match(v, /control_stock:false/, 'el producto se guarda con el control de existencias apagado');
+  assert.match(v, /'id,nombre,precio_venta,costo_unitario,vendible,control_stock'/);
+  assert.match(v, /esBarbero\|\|tipo==='SERVICIOS'\?''/, 'solo administración, y no en venta de solo servicios');
+  const smoke = readFileSync(resolve(root, 'supabase/tests/smoke_registrar_venta.sql'), 'utf8');
+  assert.match(smoke, /control_stock/);
+  assert.match(smoke, /sin_inventario/);
 });
