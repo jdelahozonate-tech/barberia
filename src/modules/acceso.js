@@ -9,7 +9,7 @@ function pantallaAuth(modo='login',msg=''){
  <form id="f"><label for="em">Correo</label><input id="em" type="email" autocomplete="email" required>
  <label for="pw">Contraseña</label><input id="pw" type="password" minlength="6" autocomplete="${reg?'new-password':'current-password'}" required>
  <button class="btn block">${reg?'Crear cuenta':'Entrar'}</button></form>
- <p style="text-align:center;margin-top:20px"><button class="link" id="sw">${reg?'Ya tengo cuenta':'Soy nuevo, crear cuenta'}</button></p></div>`;
+ <p style="text-align:center;margin-top:20px"><button class="link" id="sw">${reg?'Ya tengo cuenta':'Soy nuevo, crear cuenta'}</button></p><p class="credito">Desarrollado por <b>DHSoftwareData</b></p></div>`;
  $('#sw').onclick=()=>pantallaAuth(reg?'login':'registro');
  $('#f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;
   const c={email:$('#em').value.trim(),password:$('#pw').value};

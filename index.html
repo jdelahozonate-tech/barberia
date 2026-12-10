@@ -19,6 +19,7 @@ body{margin:0;font-family:'Bricolage Grotesque',system-ui,sans-serif;background:
 h1{font-size:2.2rem;font-weight:800;letter-spacing:-.02em;margin:.6em 0 .2em;line-height:1.1}
 h2{margin:0;font-size:1.6rem;letter-spacing:-.01em}
 .auth{max-width:420px;margin:0 auto;padding:24px 20px 40px}
+.credito{margin-top:34px;text-align:center;font-size:.78rem;color:#6B7A90;letter-spacing:.02em}.credito b{color:#10223F;font-weight:700}
 label{display:block;font-weight:600;font-size:.9rem;margin:14px 0 6px}
 input,select,textarea{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:inherit}
 input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
@@ -867,8 +868,26 @@ const inicio = () => ADM.includes(S.perfil.rol) ? panel() : inicioBase();
 /* ---------- Recordatorio por WhatsApp ---------- */
 /* ---------- Detalle de cobros y panel gerencial ---------- */
 /* ---------- Inicio ---------- */
-sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')pantallaAuth()});
-(async()=>{const{data:{session}}=await sb.auth.getSession();session?cargar():pantallaAuth()})();
+/* ---------- Seguridad: cierre de sesión por inactividad ---------- */
+const INACTIVIDAD_MS=15*60*1000,MOTIVO_INACTIVIDAD='Cerramos tu sesión por 15 minutos sin actividad. Vuelve a entrar.';
+let sesionActiva=false,ultimaActividad=Date.now(),ultimoGuardado=0,avisoInactividad=false,motivoSalida='';
+const leerActividad=()=>{try{return Number(localStorage.getItem('dh_ult_act'))||0}catch{return 0}};
+const guardarActividad=()=>{try{localStorage.setItem('dh_ult_act',String(ultimaActividad))}catch{}};
+function marcarActividad(){if(!sesionActiva)return;ultimaActividad=Date.now();avisoInactividad=false;if(ultimaActividad-ultimoGuardado>5000){ultimoGuardado=ultimaActividad;guardarActividad()}}
+function cerrarPorInactividad(){if(!sesionActiva)return;sesionActiva=false;motivoSalida=MOTIVO_INACTIVIDAD;try{NOTIF.detener()}catch{}sb.auth.signOut()}
+function revisarInactividad(){if(!sesionActiva)return;
+ const ultima=Math.max(ultimaActividad,leerActividad()),ocioso=Date.now()-ultima;
+ if(ocioso>=INACTIVIDAD_MS)return cerrarPorInactividad();
+ if(ocioso>=INACTIVIDAD_MS-60000&&!avisoInactividad){avisoInactividad=true;toast('Tu sesión se cerrará en 1 minuto por inactividad. Toca la pantalla para continuar.')}}
+['pointerdown','keydown','touchstart','wheel','scroll'].forEach(e=>addEventListener(e,marcarActividad,{passive:true,capture:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarInactividad()});
+setInterval(revisarInactividad,20000);
+sb.auth.onAuthStateChange((ev,ses)=>{
+ if(ev==='SIGNED_OUT'){sesionActiva=false;const m=motivoSalida;motivoSalida='';pantallaAuth('login',m)}
+ else if(ses&&!sesionActiva){sesionActiva=true;ultimaActividad=Date.now();ultimoGuardado=ultimaActividad;guardarActividad()}});
+(async()=>{const{data:{session}}=await sb.auth.getSession();
+ if(session&&leerActividad()&&Date.now()-leerActividad()>INACTIVIDAD_MS){motivoSalida=MOTIVO_INACTIVIDAD;await sb.auth.signOut();return}
+ session?cargar():pantallaAuth()})();
 if('serviceWorker' in navigator){
  const habiaControlador=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{});
