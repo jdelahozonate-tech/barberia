@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v65/);
+  assert.match(sw, /barberia-v66/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v65/);
+  assert.match(sw, /barberia-v66/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v65/);
+  assert.match(sw, /barberia-v66/);
 });
 
 
@@ -1334,4 +1334,10 @@ test('seguridad: cierre por inactividad de 15 minutos y crédito en el acceso', 
   assert.match(idx, /cerrarPorInactividad/);
   assert.match(idx, /sb\.auth\.signOut\(\)/);
   assert.match(acc, /Desarrollado por <b>DHSoftwareData<\/b>/);
+});
+
+test('panel gerencial: muestra la ganancia por productos vendidos', () => {
+  const p = readFileSync('src/modules/panel.js', 'utf8');
+  assert.match(p, /Ganancia por productos vendidos/);
+  assert.match(p, /prodTot/);
 });
