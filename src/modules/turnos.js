@@ -39,6 +39,9 @@ export function crearModuloTurnos(deps) {
   .tn-fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;border:1.5px solid var(--line,#dde2ea);border-radius:12px;background:#fff}
   .tn-fila small{display:block;color:#6b7280}
   .tn-vacio{color:#6b7280;margin:0}
+  .tn-lista{display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto;margin:-4px 0 12px}
+  .tn-lista button{text-align:left;padding:12px 14px;border:1px solid #d9e0ea;border-radius:10px;background:#fff;font-size:1rem;color:inherit}
+  .tn-lista button:active{background:#edf3fb}
   .tn-grande{padding:22px;border-radius:16px;border:2px solid #E3B25B;background:#FFF9EE;display:grid;gap:10px}
   .tn-grande h3{margin:0;font-size:1.25rem}
   .tn-grande .btn{padding:16px;font-size:1.05rem}
@@ -147,11 +150,20 @@ export function crearModuloTurnos(deps) {
   if (!(rs.data || []).length) return toast('Primero crea los servicios en Servicios.', true);
   const clientes = rc.data || [];
   abrir(`<form id="df"><h2>Asignar a ${esc(b.nombre)}</h2>
-   <label>Cliente<input name="cliente" list="tn-cl" placeholder="Escribe el nombre o deja vacío si es de paso" autocomplete="off"></label>
-   <datalist id="tn-cl">${clientes.map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist>
+   <label>Cliente<input name="cliente" id="tn-cli" placeholder="Busca el cliente o escribe un nombre (vacío si es de paso)" autocomplete="off"></label>
+   <div id="tn-lista" class="tn-lista" role="listbox" aria-label="Clientes"></div>
    <label>Servicio<select name="servicio" required>${rs.data.map(s => `<option value="${s.id}">${esc(s.nombre)}${s.duracion_minutos ? ' · ' + s.duracion_minutos + ' min' : ''}</option>`).join('')}</select></label>
    <div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Empezar atención</button></div></form>`);
   $('#cx').onclick = () => dlg.close();
+  const entrada = $('#tn-cli'), lista = $('#tn-lista');
+  const pintarLista = () => {
+   const q = entrada.value.trim().toLowerCase();
+   const L = clientes.filter(c => !q || c.nombre.toLowerCase().includes(q)).slice(0, 8);
+   if (!clientes.length) { lista.innerHTML = '<p class="tn-vacio">Aún no hay clientes registrados. Escribe el nombre y se atiende como cliente de paso.</p>'; return; }
+   lista.innerHTML = L.length ? L.map(c => `<button type="button" role="option" data-id="${c.id}">${esc(c.nombre)}</button>`).join('') : '<p class="tn-vacio">Sin coincidencias: se registrará como cliente de paso con ese nombre.</p>';
+   lista.querySelectorAll('button').forEach(bt => bt.onclick = () => { entrada.value = clientes.find(c => c.id === bt.dataset.id).nombre; pintarLista(); });
+  };
+  entrada.oninput = pintarLista; pintarLista();
   let guardando = false;
   $('#df').onsubmit = async e => {
    e.preventDefault(); if (guardando) return; guardando = true;

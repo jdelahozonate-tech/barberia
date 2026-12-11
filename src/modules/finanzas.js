@@ -279,9 +279,9 @@ function prepararLiquidacion(id,p,cajaAbierta){
  dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();transferenciasLiquidacion(p);
  Promise.all([cajaAbierta?efectivoDisponible():Promise.resolve(0),saldoOficina(),saldoDigital()]).then(([c,o,n])=>{
   if(!dlg.open)return;
-  if(c===null||o===null||n===null){$('#liq-caja-disp').textContent='No fue posible consultar una o más fuentes. No se habilitará el pago hasta verificar los saldos.';$('#liq-oficina-disp').textContent='Verifica la conexión y vuelve a abrir la liquidación.';$('#liq-nequi-disp').textContent='';return}
-  efectivoCaja=c;saldoOficinaActual=o;saldoNequi=n;
-  $('#liq-caja-disp').textContent='Disponible: '+dinero(efectivoCaja);$('#liq-oficina-disp').textContent='Disponible: '+dinero(saldoOficinaActual);$('#liq-nequi-disp').textContent='Disponible: '+dinero(saldoNequi);saldosCargados=true;calc();
+  if(c===null||o===null){$('#liq-caja-disp').textContent='No fue posible consultar una o más fuentes. No se habilitará el pago hasta verificar los saldos.';$('#liq-oficina-disp').textContent='Verifica la conexión y vuelve a abrir la liquidación.';$('#liq-nequi-disp').textContent='';return}
+  efectivoCaja=c;saldoOficinaActual=o;saldoNequi=n===null?0:n; // sin cuenta Nequi: 0, no es un error
+  $('#liq-caja-disp').textContent='Disponible: '+dinero(efectivoCaja);$('#liq-oficina-disp').textContent='Disponible: '+dinero(saldoOficinaActual);$('#liq-nequi-disp').textContent=n===null?'Este negocio no tiene cuenta Nequi activa.':'Disponible: '+dinero(saldoNequi);saldosCargados=true;calc();
   // Por defecto se paga desde la Caja del turno (si está abierta y tiene efectivo); se puede cambiar.
   if(cajaAbierta&&Number(efectivoCaja)>0&&['liq-caja','liq-oficina','liq-nequi'].every(i=>!Number($('#'+i).value))){$('#liq-caja').value=Math.min(calc().total,Number(efectivoCaja));calc()}
  }).catch(()=>{});
