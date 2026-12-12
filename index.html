@@ -819,7 +819,7 @@ function avatarPerfil(){
 }
 function itemsMenu(){
  const cc=!!S.negocio?.modo_caja_central;
- if(S.perfil.rol==='BARBERO')return MENU.filter(m=>(cc?['misservicios','resumen','miscom','miperfil']:['agenda','crearcliente','ventas','resumen','miscom','miperfil']).includes(m[0]));
+ if(S.perfil.rol==='BARBERO')return MENU.filter(m=>(cc?['agenda','crearcliente','misservicios','resumen','miscom','miperfil']:['agenda','crearcliente','ventas','resumen','miscom','miperfil']).includes(m[0]));
  return MENU.filter(m=>!['resumen','misservicios'].includes(m[0])&&(m[0]!=='turnos'||cc)&&(!m[2]||ADM.includes(S.perfil.rol)));
 }
 function shell(){

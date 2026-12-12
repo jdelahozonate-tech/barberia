@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v70/);
+  assert.match(sw, /barberia-v71/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v70/);
+  assert.match(sw, /barberia-v71/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v70/);
+  assert.match(sw, /barberia-v71/);
 });
 
 
@@ -1315,7 +1315,7 @@ test('modo caja central: menú del barbero, caja abierta obligatoria y venta enl
   const html = readFileSync(resolve(root, 'index.html'), 'utf8');
   const v = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
   const t = readFileSync(resolve(root, 'src/modules/turnos.js'), 'utf8');
-  assert.match(html, /\['misservicios','resumen','miscom','miperfil'\]/, 'el barbero solo ve sus servicios, resumen, comisiones y perfil');
+  assert.match(html, /\['agenda','crearcliente','misservicios','resumen','miscom','miperfil'\]/, 'el barbero ve su agenda, servicios, resumen, comisiones y perfil');
   assert.match(html, /\['agenda','crearcliente','ventas','resumen','miscom','miperfil'\]/, 'sin el interruptor el menú del barbero no cambia');
   assert.match(html, /OPERATIVAS_CAJA=\['turnos','ventas','agenda'\]/);
   assert.match(html, /estado_caja','ABIERTA'/);
