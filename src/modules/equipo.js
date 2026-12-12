@@ -55,11 +55,11 @@ async function invitar(){
  const{data:ba,error:errorBarberos}=await sb.from('barberos').select('id,nombre').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').order('nombre');
  if(errorBarberos)return toast(errorBarberos.message,true);
  dlg.innerHTML=`<form id="df"><h2>Invitar a alguien</h2><label for="i1">Rol</label><select id="i1"><option value="BARBERO">Barbero</option><option value="SUPERVISOR">Supervisor</option><option value="ADMINISTRADOR">Administrador</option></select>
- <label for="i2">Corresponde al barbero</label><select id="i2"><option value="">Ninguno</option>${(ba||[]).map(b=>`<option value="${b.id}">${esc(b.nombre)}</option>`).join('')}</select>
+ <label for="i2">Corresponde al barbero</label><select id="i2"><option value="">Selecciona un barbero…</option>${(ba||[]).map(b=>`<option value="${b.id}">${esc(b.nombre)}</option>`).join('')}</select>
  <div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Crear invitación</button></div></form>`;
  dlg.showModal();$('#cx').onclick=()=>dlg.close();
  let creando=false;
- $('#df').onsubmit=async e=>{e.preventDefault();if(creando)return;creando=true;const boton=e.target.querySelector('button[type="submit"],button:not([type])');if(boton)boton.disabled=true;
+ $('#df').onsubmit=async e=>{e.preventDefault();if(creando)return;if($('#i1').value==='BARBERO'&&!$('#i2').value)return toast('Selecciona a qué barbero corresponde esta invitación; si no, la persona quedará "sin barbero asignado".',true);creando=true;const boton=e.target.querySelector('button[type="submit"],button:not([type])');if(boton)boton.disabled=true;
   const{data,error}=await sb.from('invitaciones').insert({negocio_id:S.perfil.negocio_id,rol:$('#i1').value,barbero_id:$('#i2').value||null}).select('codigo').single();
   if(error){creando=false;if(boton)boton.disabled=false;return toast(error.message,true)}
   const url=location.origin+location.pathname.replace(/[^/]*$/,''),msg=`Te invitaron a ${S.negocio.nombre}. 1) Entra a ${url} 2) Toca “Soy nuevo, crear cuenta” 3) Cuando te lo pida, escribe este código: ${data.codigo} (vence en 7 días)`;
