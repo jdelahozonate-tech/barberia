@@ -52,6 +52,17 @@ async function caja(){
   ...pc.map(p=>({tipo:'compra',fecha:p.fecha_pago,metodo:p.metodo_pago,valor:Number(p.valor_pago),titulo:'Pago a proveedor',detalle:'Compra · '+String(p.compra_id||'').slice(0,8),cuenta:''}))
  ].sort((a,b)=>new Date(b.fecha)-new Date(a.fecha));
  const totalMovimientos=movimientos.length;
+ // Ventas del turno separadas en servicios y productos (si falla la consulta, la caja sigue funcionando sin este bloque)
+ const rv=await sb.from('detalle_ventas').select('id,tipo_item,descripcion,cantidad,subtotal,costo_unitario,comision_generada,ventas!inner(id,estado_venta,fecha_hora,descuento,clientes(nombre))').eq('negocio_id',nid).gte('ventas.fecha_hora',cj.fecha_apertura).neq('ventas.estado_venta','ANULADA').order('id');
+ const dv=rv.error?[]:(rv.data||[]);
+ const lineasS=dv.filter(x=>x.tipo_item==='SERVICIO'),lineasP=dv.filter(x=>x.tipo_item==='PRODUCTO');
+ const vServ=suma(lineasS,'subtotal'),vProd=suma(lineasP,'subtotal'),udsProd=suma(lineasP,'cantidad');
+ const costoProd=lineasP.reduce((t,x)=>t+Number(x.costo_unitario||0)*Number(x.cantidad||0),0),gananciaProd=vProd-costoProd;
+ const ventasTurno=new Map();dv.forEach(x=>{if(x.ventas?.id)ventasTurno.set(x.ventas.id,Number(x.ventas.descuento||0))});
+ const descTurno=[...ventasTurno.values()].reduce((t,n)=>t+n,0),totalVentasTurno=vServ+vProd-descTurno;
+ const filaVenta=x=>{const esP=x.tipo_item==='PRODUCTO',cant=Number(x.cantidad||0),venta=Number(x.subtotal||0),costo=Number(x.costo_unitario||0)*cant;
+  return {esP,titulo:(x.descripcion||(esP?'Producto':'Servicio'))+(esP?' × '+cant:''),fecha:x.ventas?.fecha_hora,cliente:x.ventas?.clientes?.nombre||'Cliente de paso',venta,costo,ganancia:venta-costo}};
+ const htmlVentas=lista=>lista.length?lista.map(x=>{const r=filaVenta(x);return '<article class="cash-movement"><span class="cash-movement-icon '+(r.esP?'compra':'ingreso')+'">'+(r.esP?'▤':'✂')+'</span><span class="cash-movement-info"><strong>'+esc(r.titulo)+'</strong><small>'+(r.esP?'Producto · vendido '+dinero(r.venta)+' · costo de compra '+dinero(r.costo)+' · <b>ganancia '+dinero(r.ganancia)+'</b>':'Servicio')+' · '+esc(r.cliente)+'</small><small>'+(r.fecha?fmtFecha(r.fecha):'')+'</small></span><strong class="cash-movement-value positive">'+dinero(r.venta)+'</strong></article>'}).join(''):'<div class="cash-empty"><span>↔</span><strong>No hay ventas para mostrar</strong><p>Las ventas de servicios y productos del turno aparecerán aquí.</p></div>';
  const htmlMovimientos=lista=>lista.length?lista.map(m=>'<article class="cash-movement"><span class="cash-movement-icon '+m.tipo+'">'+(m.tipo==='ingreso'?'↙':m.tipo==='gasto'?'↗':'▤')+'</span><span class="cash-movement-info"><strong>'+esc(m.titulo)+'</strong><small>'+esc(m.detalle)+(m.cuenta?' · '+esc(m.cuenta):'')+'</small><small>'+fmtFecha(m.fecha)+'</small></span><strong class="cash-movement-value '+(m.tipo==='ingreso'?'positive':'negative')+'">'+(m.tipo==='ingreso'?'+':'−')+dinero(m.valor)+'</strong></article>').join(''):'<div class="cash-empty"><span>↔</span><strong>No hay movimientos para mostrar</strong><p>Los ingresos, gastos y pagos a proveedores aparecerán aquí durante el turno.</p></div>';
  const trans=ingresos.filter(p=>p.metodo_pago==='TRANSFERENCIA'),totalTrans=suma(trans,'valor_pago');
  main.innerHTML=`<section class="cash-shell">
@@ -80,6 +91,21 @@ async function caja(){
     <div><span>Saldo de la cuenta según el sistema</span><strong id="cash-saldo-digital">…</strong></div>
    </div>
   </section>
+  <section class="cash-balance-panel"><div class="cash-section-heading"><div><span class="cash-eyebrow">VENTAS DEL TURNO</span><h3>Servicios y productos</h3></div><span class="cash-count">${ventasTurno.size} venta${ventasTurno.size===1?'':'s'}</span></div>
+   <div class="cash-balance-lines">
+    <div><span>Servicios <small>(${lineasS.length})</small></span><strong class="positive">+${dinero(vServ)}</strong></div>
+    <div><span>Productos <small>(${udsProd} unidad${udsProd===1?'':'es'})</small></span><strong class="positive">+${dinero(vProd)}</strong></div>
+    ${descTurno>0?`<div><span>Descuentos</span><strong class="negative">−${dinero(descTurno)}</strong></div>`:''}
+    <div class="cash-balance-total"><span>Total vendido en el turno</span><strong>${dinero(totalVentasTurno)}</strong></div>
+    <div><span>Costo de compra de los productos vendidos</span><strong class="negative">−${dinero(costoProd)}</strong></div>
+    <div><span><b>Ganancia en productos</b> <small>(vendido − costo de compra)</small></span><strong class="${gananciaProd<0?'negative':'positive'}">${dinero(gananciaProd)}</strong></div>
+   </div>
+   ${rv.error?'<p class="cash-close-hint">No fue posible cargar el detalle de ventas por tipo. El resto de la caja no se ve afectado.</p>':''}
+  </section>
+  <details class="cash-movements-section cash-fold"><summary><span><span class="cash-eyebrow">DETALLE DE VENTAS</span><strong>Servicios y productos vendidos</strong></span><span class="cash-count">${dv.length} línea${dv.length===1?'':'s'}</span></summary>
+   <div class="cash-movement-toolbar"><label for="cash-vfilter">Mostrar<select id="cash-vfilter"><option value="todos">Todo</option><option value="SERVICIO">Solo servicios</option><option value="PRODUCTO">Solo productos</option></select></label><span>Productos: se muestra lo vendido, el costo de compra y la ganancia.</span></div>
+   <div class="cash-movement-list" id="cash-venta-list">${htmlVentas(dv)}</div>
+  </details>
   <details class="cash-movements-section cash-fold"><summary><span><span class="cash-eyebrow">DETALLE DEL TURNO</span><strong>Movimientos de caja</strong></span><span class="cash-count" id="cash-movement-count">${totalMovimientos} movimientos</span></summary>
    <div class="cash-movement-toolbar"><label for="cash-filter">Mostrar<select id="cash-filter"><option value="todos">Todos los movimientos</option><option value="ingreso">Ingresos</option><option value="gasto">Gastos</option><option value="compra">Pagos a proveedores</option></select></label><span>Del más reciente al más antiguo</span></div>
    <div class="cash-movement-list" id="cash-movement-list">${htmlMovimientos(movimientos)}</div>
@@ -91,9 +117,11 @@ async function caja(){
  $('#gs').onclick=()=>gasto(cj);
  const filtrar=()=>{const filtro=$('#cash-filter').value,lista=movimientos.filter(m=>filtro==='todos'||m.tipo===filtro);$('#cash-movement-list').innerHTML=htmlMovimientos(lista);$('#cash-movement-count').textContent=lista.length+' movimientos'};
  $('#cash-filter').onchange=filtrar;
+ $('#cash-vfilter').onchange=e=>{const t=e.target.value;$('#cash-venta-list').innerHTML=htmlVentas(dv.filter(x=>t==='todos'||x.tipo_item===t))};
  $('#ce').onclick=()=>{
   dlg.innerHTML=`<form id="df" class="cash-close-form"><header><span class="cash-eyebrow">CIERRE DE TURNO</span><h2>Arqueo y cierre de caja</h2><p>Cuenta únicamente el efectivo físico que tienes en el cajón.</p></header>
    <div class="cash-close-summary"><span>Efectivo esperado</span><strong>${dinero(esp)}</strong></div>
+   <p class="cash-close-hint" style="margin-top:8px">Ventas del turno: servicios <strong>${dinero(vServ)}</strong> · productos <strong>${dinero(vProd)}</strong> (ganancia en productos ${dinero(gananciaProd)}). Solo informativo.</p>
    ${'<p class="cash-close-hint" style="margin-top:8px">Transferencias recibidas en el turno (compáralas con tu cuenta Nequi):</p>'+bloqueTransferencias(ingresos,'Solo informativo: ya están en la cuenta, no se cuentan en el arqueo del efectivo.')}
    <label for="ct">Efectivo contado físicamente</label><input id="ct" type="number" min="0" step="1" inputmode="decimal" placeholder="Escribe el valor contado" required>
    <div class="cash-close-difference" id="cash-difference"><span>Diferencia</span><strong>Ingresa el efectivo contado</strong></div>

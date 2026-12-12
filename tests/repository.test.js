@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v66/);
+  assert.match(sw, /barberia-v67/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v66/);
+  assert.match(sw, /barberia-v67/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v66/);
+  assert.match(sw, /barberia-v67/);
 });
 
 
@@ -1340,4 +1340,14 @@ test('panel gerencial: muestra la ganancia por productos vendidos', () => {
   const p = readFileSync('src/modules/panel.js', 'utf8');
   assert.match(p, /Ganancia por productos vendidos/);
   assert.match(p, /prodTot/);
+});
+
+test('caja y reporte: separan servicios de productos y muestran la ganancia en productos', () => {
+  const fin = readFileSync('src/modules/finanzas.js', 'utf8');
+  const gan = readFileSync('src/modules/ganancia.js', 'utf8');
+  assert.match(fin, /VENTAS DEL TURNO/);
+  assert.match(fin, /Ganancia en productos/);
+  assert.match(fin, /cash-vfilter/);
+  assert.match(gan, /data-k="prod"/);
+  assert.match(gan, /Costo de compra de los productos vendidos/);
 });
