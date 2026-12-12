@@ -139,7 +139,7 @@ function editarCita(c){
  dlg.innerHTML='<form id="df"><h2>'+esc(c.clientes?.nombre)+'</h2><p class="mute">'+esc(c.servicios?.nombre)+' con '+esc(c.barberos?.nombre)+'.</p>'+
  (admin?'<label for="e3">Nueva fecha y hora</label><input id="e3" name="inicio" type="datetime-local" min="'+valorLocal(new Date()).slice(0,16)+'" value="'+local+'" required><label for="e1">Estado</label><select id="e1" name="estado">'+E.map(o=>'<option value="'+o+'"'+(o===estadoActual?' selected':'')+'>'+bonito(o)+'</option>').join('')+'</select><label for="e2">Observaciones</label><textarea id="e2" name="observaciones" rows="3">'+esc(c.observaciones||'')+'</textarea>'+wa(c,c.estado==='PENDIENTE'): '<p class="info">Vista de solo lectura. Solo un administrador o supervisor puede modificar esta cita.</p>')+
  (admin&&['PENDIENTE','CONFIRMADA'].includes(c.estado)?'<button type="button" class="btn block" id="rj" style="background:#C0272D;margin-top:12px">No puedo atenderte</button>':'')+
- '<div class="acts"><button type="button" class="btn sec" id="cx">Cerrar</button>'+(admin?'<button class="btn">Guardar cambios</button>':'')+'</div></form>';
+ (admin&&['CANCELADA','NO_ASISTIO'].includes(c.estado)?'<button type="button" class="btn sec block" id="del-cita" style="color:#C0272D;border-color:#C0272D;margin-top:12px">Eliminar cita</button>':'')+'<div class="acts"><button type="button" class="btn sec" id="cx">Cerrar</button>'+(admin?'<button class="btn">Guardar cambios</button>':'')+'</div></form>';
  dlg.showModal();$('#cx').onclick=()=>dlg.close();
  let guardando=false;
  if(admin)$('#df').onsubmit=async e=>{
@@ -160,6 +160,9 @@ function editarCita(c){
   dlg.close();toast(cambioHorario?'Cita reprogramada':'Cita actualizada');S.dia=partesNegocio(i.toISOString()).fecha;agenda();
 
  };
+const dc=$('#del-cita');if(dc)dc.onclick=async()=>{if(dc.disabled)return;if(!confirm('¿Eliminar definitivamente esta cita? No se puede deshacer.'))return;dc.disabled=true;
+  const{error}=await sb.rpc('eliminar_cita_cancelada',{p_cita_id:c.id});
+  if(error){dc.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Cita eliminada');agenda()};
 const rj=$('#rj');if(admin&&rj)rj.onclick=async()=>{
   if(guardando)return;
   if(!confirm('¿Rechazar esta cita? Se cancelará y podrás avisar al cliente por WhatsApp.'))return;

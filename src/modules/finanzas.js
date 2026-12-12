@@ -296,14 +296,15 @@ function prepararLiquidacion(id,p,cajaAbierta){
  const anticipoDisponible=p.anticipos,neto=Math.max(0,p.t-anticipoDisponible);
  const filas=p.L.slice().sort((a,b)=>new Date(a.ventas.fecha_hora)-new Date(b.ventas.fecha_hora)).map(x=>'<div class="liquidation-detail-row"><span><strong>'+esc(x.descripcion||'Servicio')+'</strong><small>'+new Date(x.ventas.fecha_hora).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+' · '+(x.porcentaje_comision_aplicado||0)+'% · '+Number(x.cantidad||1)+' unidad(es)</small></span><strong>'+dinero(x.comision_generada)+'</strong></div>').join('');
  dlg.innerHTML='<form id="liq-form" class="liquidation-form"><header><span class="liquidation-eyebrow">CIERRE DIARIO</span><h2>Liquidar a '+esc(p.n)+'</h2><p>Selecciona de qué fuente sale cada parte del pago.</p></header>'+
-  '<div class="liquidation-breakdown">'+filas+'</div><div id="liq-transf"></div><label>Fecha de liquidación<input type="date" id="liq-fecha" value="'+fechaLiquidacion()+'" required></label>'+
+  '<div class="liq-cols"><div class="liq-col"><div class="liquidation-breakdown">'+filas+'</div><div id="liq-transf"></div><label>Fecha de liquidación<input type="date" id="liq-fecha" value="'+fechaLiquidacion()+'" required></label>'+
   '<div class="liquidation-summary-line"><span>Comisiones generadas</span><strong>'+dinero(p.t)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos disponibles</span><strong class="liquidation-deduction">−'+dinero(anticipoDisponible)+'</strong></div>'+
   '<label>Descuento adicional<input type="number" id="liq-descuento" min="0" max="'+p.t+'" step="0.01" value="0"></label><label>Motivo del descuento<input id="liq-motivo" maxlength="180"></label>'+
   '<div class="liquidation-net"><span>Neto después de descuentos y anticipos</span><strong id="liq-neto">'+dinero(neto)+'</strong></div>'+
+  '</div><div class="liq-col">'+
   '<label>Pago en efectivo desde Caja del turno<input type="number" id="liq-caja" min="0" step="1" value="0" '+(cajaAbierta?'':'disabled')+'></label><small class="liquidation-hint" id="liq-caja-disp">'+(cajaAbierta?'Consultando efectivo en caja…':'No hay caja abierta')+'</small>'+
   '<label>Pago en efectivo desde Efectivo oficina<input type="number" id="liq-oficina" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-oficina-disp">Consultando saldo de oficina…</small>'+
   '<label>Pago por transferencia (desde Nequi)<input type="number" id="liq-nequi" min="0" step="1" value="0"></label><small class="liquidation-hint" id="liq-nequi-disp">Consultando saldo de Nequi…</small>'+
-  '<label>Observaciones<textarea id="liq-observaciones" rows="2"></textarea></label><p class="liquidation-hint" id="liq-saldo"></p><div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
+  '<label>Observaciones<textarea id="liq-observaciones" rows="2"></textarea></label><p class="liquidation-hint" id="liq-saldo"></p></div></div><div class="acts"><button type="button" class="btn sec" id="liq-cerrar">Cancelar</button><button class="btn" id="liq-guardar">Confirmar liquidación</button></div></form>';
  dlg.showModal();$('#liq-cerrar').onclick=()=>dlg.close();transferenciasLiquidacion(p);
  Promise.all([cajaAbierta?efectivoDisponible():Promise.resolve(0),saldoOficina(),saldoDigital()]).then(([c,o,n])=>{
   if(!dlg.open)return;

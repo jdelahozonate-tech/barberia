@@ -761,6 +761,14 @@ html[data-disp="escritorio"] .rx{max-width:1360px}html[data-disp="escritorio"] .
 html[data-disp="escritorio"] .rx-kpi{padding:14px 12px}html[data-disp="escritorio"] .rx-kpi strong{font-size:19px}
 html[data-disp="escritorio"] dialog{width:min(600px,calc(100vw - 48px))}
 .rx{max-width:1100px}html[data-disp="portatil"] .rx{max-width:1120px}
+
+/* Liquidación: diálogo amplio, a dos columnas en tablet y escritorio */
+html:not([data-disp="movil"]) dialog:has(.liquidation-form){width:min(980px,calc(100vw - 32px));max-height:96dvh;overflow:auto}
+.liquidation-form{min-width:0}
+.liq-cols{display:grid;grid-template-columns:1fr;gap:16px}
+.liq-col{display:grid;gap:12px;min-width:0;align-content:start}
+@media(min-width:760px){.liq-cols{grid-template-columns:1.05fr 1fr;align-items:start}.liquidation-breakdown{max-height:300px}}
+.liquidation-form .acts{position:sticky;bottom:-20px;background:#fff;padding:12px 0 4px;margin-top:4px;border-top:1px solid #e3e9ee;z-index:1}
 </style>
 </head>
 <body>
