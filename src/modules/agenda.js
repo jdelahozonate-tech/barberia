@@ -1,6 +1,7 @@
 // Módulo de agenda, creación y gestión de citas.
 export function crearModuloAgenda(deps) {
  const { $, app, dlg, sb, S, esc, hora, bonito, fecha, traducir, toast, mio, ir } = deps;
+ const dinero=n=>'$'+Number(n||0).toLocaleString('es-CO',{maximumFractionDigits:0});
  function partesNegocio(iso){
  const zona=S.negocio?.zona_horaria||'America/Bogota';
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zona,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));
@@ -98,7 +99,7 @@ async function agenda(){
 }
 async function nuevaCita(){
  const esBarbero=S.perfil.rol==='BARBERO';
- const rs=await Promise.all([['clientes','id,nombre,telefono'],['barberos','id,nombre'],['servicios','id,nombre,duracion_minutos']].map(([t,s])=>{let q=sb.from(t).select(s).eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO');if(t==='barberos'&&esBarbero)q=q.eq('id',S.perfil.barbero_id);return q.order('nombre')}));
+ const rs=await Promise.all([['clientes','id,nombre,telefono'],['barberos','id,nombre'],['servicios','id,nombre,duracion_minutos']].map(([t,s])=>{let q=sb.from(t).select(s).eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO');if(t==='barberos'&&esBarbero)q=q.eq('id',S.perfil.barbero_id);if(t==='servicios')q=q.neq('categoria','CITA');return q.order('nombre')}));
  const fallo=rs.find(r=>r.error);if(fallo)return toast(traducir(fallo.error.message),true);
  const[cl,ba,se]=rs.map(r=>r.data||[]);
  if(!cl.length||!ba.length||!se.length)return toast('Antes de agendar crea al menos un cliente, un barbero y un servicio.',true);
@@ -110,6 +111,8 @@ async function nuevaCita(){
  ${esBarbero?'<input type="hidden" id="a3" name="barbero_id" value="'+esc(S.perfil.barbero_id||'')+'">':'<label for="a3">Barbero</label><select id="a3" name="barbero_id" required>'+op(ba)+'</select>'}
  <label for="a4">Fecha y hora</label><input id="a4" name="inicio" type="datetime-local" min="${valorLocal(new Date()).slice(0,16)}" value="${loc}" required>
  <label for="a5">Observaciones</label><textarea id="a5" name="observaciones" rows="2"></textarea>
+ <label for="a6">Foto del cliente (opcional)</label><input id="a6" type="file" accept="image/*" capture="environment"><small class="mute">Toma o elige una foto para identificar al cliente.</small>
+ ${S.negocio?.reserva_barbero_valor>0&&(esBarbero||S.perfil.barbero_id)?'<p class="info">Esta cita lleva una reserva de '+dinero(S.negocio.reserva_barbero_valor)+' que se suma al cobrar. '+dinero(S.negocio.reserva_barbero_comision||0)+' son para el barbero.</p>':''}
  <div class="acts"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Agendar cita</button></div></form>`;
  dlg.showModal();$('#cx').onclick=()=>dlg.close();
  const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -129,7 +132,12 @@ async function nuevaCita(){
   if(disponibilidad){guardando=false;if(boton)boton.disabled=false;return toast(disponibilidad,true)}
   const{error}=await sb.from('citas').insert({cliente_id:f.cliente_id,servicio_id:f.servicio_id,barbero_id:barberoAsignado,observaciones:f.observaciones||null,inicio:i.toISOString(),fin:fin.toISOString(),negocio_id:S.perfil.negocio_id,creado_por:S.perfil.id,origen:'APP',estado:'CONFIRMADA'});
   if(error){guardando=false;if(boton)boton.disabled=false;return toast(traducir(error.message),true)}
-  dlg.close();toast('Cita agendada');S.dia=partesNegocio(i.toISOString()).fecha;agenda()};
+  const foto=$('#a6')?.files?.[0];let avisoFoto='';
+  if(foto?.size){try{const ext=foto.type==='image/png'?'png':foto.type==='image/webp'?'webp':'jpg',ruta=S.perfil.negocio_id+'/'+f.cliente_id+'/'+crypto.randomUUID()+'.'+ext;
+   const{error:subida}=await sb.storage.from('clientes').upload(ruta,foto,{contentType:foto.type,upsert:false});if(subida)throw subida;
+   const{data:publica}=sb.storage.from('clientes').getPublicUrl(ruta);
+   const{error:ef}=await sb.rpc('poner_foto_cliente',{p_cliente_id:f.cliente_id,p_url:publica.publicUrl});if(ef)throw ef}catch(er){avisoFoto=' La foto no se pudo guardar: '+(er.message||'error')}}
+  dlg.close();toast('Cita agendada.'+avisoFoto,!!avisoFoto);S.dia=partesNegocio(i.toISOString()).fecha;agenda()};
 }
 function editarCita(c){
  const admin=['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol);

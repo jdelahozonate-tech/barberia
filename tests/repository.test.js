@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v71/);
+  assert.match(sw, /barberia-v72/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v71/);
+  assert.match(sw, /barberia-v72/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v71/);
+  assert.match(sw, /barberia-v72/);
 });
 
 
@@ -1350,4 +1350,12 @@ test('caja y reporte: separan servicios de productos y muestran la ganancia en p
   assert.match(fin, /cash-vfilter/);
   assert.match(gan, /data-k="prod"/);
   assert.match(gan, /Costo de compra de los productos vendidos/);
+});
+
+test('reserva de cita del barbero y foto del cliente en la agenda', () => {
+  const ag = readFileSync(new URL('../src/modules/agenda.js', import.meta.url), 'utf8');
+  const ve = readFileSync(new URL('../src/modules/ventas.js', import.meta.url), 'utf8');
+  assert.match(ag, /id="a6" type="file"/, 'la cita permite adjuntar la foto del cliente');
+  assert.match(ag, /poner_foto_cliente/, 'la foto se guarda con la función segura');
+  assert.match(ve, /c\.reserva_barbero/, 'el cobro suma la reserva solo si la cita la lleva');
 });

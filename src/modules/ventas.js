@@ -39,7 +39,7 @@ async function ventas(){
  const rango=rangoVentas(filtro,desde,hasta);
  const[{data,error},{data:citas,error:errorCitas}]=await Promise.all([
   mio(sb.from('ventas').select('*,clientes(nombre,telefono),barberos(nombre)').eq('negocio_id',S.perfil.negocio_id).gte('fecha_hora',rango.desde).lt('fecha_hora',rango.hasta).order('fecha_hora',{ascending:false}).limit(500)),
-  mio(sb.from('citas').select('id,cliente_id,barbero_id,servicio_id,inicio,fin,estado,clientes(nombre),barberos(nombre),servicios(nombre,precio)').eq('negocio_id',S.perfil.negocio_id).in('estado',['PENDIENTE','CONFIRMADA','ATENDIDA']).order('inicio',{ascending:false}).limit(100))
+  mio(sb.from('citas').select('id,cliente_id,barbero_id,servicio_id,reserva_barbero,inicio,fin,estado,clientes(nombre),barberos(nombre),servicios(nombre,precio)').eq('negocio_id',S.perfil.negocio_id).in('estado',['PENDIENTE','CONFIRMADA','ATENDIDA']).order('inicio',{ascending:false}).limit(100))
  ]);
  if(error)return toast(traducir(error.message),true);
  if(errorCitas)return toast(traducir(errorCitas.message),true);
@@ -102,7 +102,7 @@ async function cobrarCitaPendiente(c){
  if(errorVenta)return toast(traducir(errorVenta.message),true);
  if(ya?.length)return toast('Esta cita ya tiene una venta asociada.',true);
  let fee=null;
- if(Number(S.negocio.valor_cita)>0){
+ if(Number(S.negocio.valor_cita)>0||c.reserva_barbero){
   const{data:s,error:errorServicio}=await sb.from('servicios').select('id').eq('negocio_id',S.perfil.negocio_id).eq('categoria','CITA').eq('estado','ACTIVO').limit(1);
   if(errorServicio)return toast(traducir(errorServicio.message),true);
   fee=s?.[0]?.id||null;
