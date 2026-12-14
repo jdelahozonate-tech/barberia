@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v75/);
+  assert.match(sw, /barberia-v76/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -481,7 +481,7 @@ test('las RPC públicas de Agenda no quedan ejecutables por el rol PUBLIC', () =
 
 test('la reserva pública entrega el enlace privado usando el token devuelto por Supabase', () => {
   const reservar = readFileSync(resolve(root, 'src/pages/reservar.js'), 'utf8');
-  assert.match(reservar, /const\{data,error\}=await sb\.rpc\('reservar_cita_publica'/);
+  assert.match(reservar, /const\{data,error\}=await sb\.rpc\(barberoEnlace\?'reservar_cita_publica_barbero':'reservar_cita_publica'/);
   assert.match(reservar, /typeof data\?\.token==='string'/);
   assert.match(reservar, /new URL\('cita\.html',location\.href\)/);
   assert.match(reservar, /enlace\.searchParams\.set\('t',token\)/);
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v75/);
+  assert.match(sw, /barberia-v76/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v75/);
+  assert.match(sw, /barberia-v76/);
 });
 
 
@@ -1375,4 +1375,17 @@ test('cumpleaños: promoción por negocio y logo de Destino Barber', async () =>
   assert.equal(solo.regalo, '', 'Destino solo felicita: la tarjeta no lleva regalo');
   assert.doesNotMatch(solo.mensaje('Ana'), /descuento|regalarte/, 'el mensaje de Destino no promete promociones');
   assert.ok(existsSync(new URL('../logo-destino-barber.png', import.meta.url)), 'el logo de Destino está en el sitio');
+});
+
+test('enlace personal de reservas por barbero', () => {
+  const r = readFileSync(resolve(root, 'src/pages/reservar.js'), 'utf8');
+  assert.match(r, /get\('b'\)/, 'la página lee el barbero del enlace');
+  assert.match(r, /reservar_cita_publica_barbero/, 'reserva por el enlace personal usa la función del barbero');
+  assert.match(r, /C\.barberos=\[barberoFijo\]/, 'con enlace personal solo existe ese barbero');
+  assert.match(r, /sinBarbero/, 'si el barbero no recibe citas se avisa en vez de mostrar a otro');
+  const lib = readFileSync(resolve(root, 'src/lib/enlace-barbero.js'), 'utf8');
+  assert.match(lib, /&b=/, 'el enlace lleva el barbero');
+  assert.match(readFileSync(resolve(root, 'src/modules/equipo.js'), 'utf8'), /Mi enlace de reservas/, 'el barbero ve su enlace en Mi perfil');
+  assert.match(readFileSync(resolve(root, 'src/modules/catalogos.js'), 'utf8'), /lkb/, 'administración copia el enlace de cada barbero');
+  assert.match(readFileSync(resolve(root, 'sw.js'), 'utf8'), /src\/lib\/enlace-barbero\.js/);
 });

@@ -2,7 +2,7 @@ import { sb } from "../lib/supabase.js";
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dinero=n=>new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(n||0);
-const TZ='America/Bogota',slug=new URLSearchParams(location.search).get('n')||'';
+const TZ='America/Bogota',slug=new URLSearchParams(location.search).get('n')||'',barberoEnlace=new URLSearchParams(location.search).get('b')||'';
 const f2=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const hh=t=>new Date(t).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',timeZone:TZ});
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.className='show';clearTimeout(tt);tt=setTimeout(()=>t.className='',4500)}
@@ -12,11 +12,14 @@ let C,T=null,consultaHoras=0,productosPublicos=[],carritoProductos=new Map();
  if(error||!data||!data.negocio){const alterno=await sb.rpc('negocio_productos_publico',{p_slug:slug});if(alterno.error||!alterno.data?.negocio)return app.innerHTML='<h1>Enlace no disponible</h1><p class="mute">No encontramos esta barbería o su catálogo público no está disponible.</p>';data=alterno.data;}
  C=data;
  C.servicios=Array.isArray(C.servicios)?C.servicios:[];C.barberos=Array.isArray(C.barberos)?C.barberos:[];
+ // Enlace personal de un barbero: solo se puede reservar con él y las citas quedan en su agenda.
+ let barberoFijo=null,sinBarbero=false;
+ if(barberoEnlace){barberoFijo=C.barberos.find(b=>b.id===barberoEnlace)||null;if(barberoFijo)C.barberos=[barberoFijo];else{sinBarbero=true;C.barberos=[]}}
  const hoy=f2(new Date());
  app.innerHTML=`${C.negocio.logo_url?`<div style="background:#10223F;border-radius:12px;padding:14px;text-align:center"><img src="${esc(C.negocio.logo_url)}" alt="${esc(C.negocio.nombre)}" style="max-width:100%;height:84px"></div>`:''}<h1>${esc(C.negocio.nombre)}</h1><p class="mute">Reserva tu cita o solicita productos.${C.negocio.direccion?' '+esc(C.negocio.direccion):''}</p>${C.negocio.valor_cita>0?`<p class="mute">La cita tiene un valor de ${dinero(C.negocio.valor_cita)}.</p>`:''}
- ${C.servicios.length&&C.barberos.length?`<section class="booking-section"><h2>Reservar una cita</h2>
+ ${sinBarbero?`<section class="booking-section"><h2>Reservar una cita</h2><p class="mute">Este barbero no está recibiendo citas por internet en este momento.</p><a class="btn" style="display:block;text-align:center;text-decoration:none" href="?n=${encodeURIComponent(slug)}">Ver otros barberos</a></section>`:''}${C.servicios.length&&C.barberos.length?`<section class="booking-section"><h2>${barberoFijo?'Reservar con '+esc(barberoFijo.nombre):'Reservar una cita'}</h2>
  <label for="sv">Servicio</label><select id="sv">${C.servicios.map(s=>`<option value="${s.id}">${esc(s.nombre)}, ${dinero(s.precio)}, ${s.duracion_minutos} min</option>`).join('')}</select>
- <label for="br">Barbero</label><select id="br">${C.barberos.map(b=>`<option value="${b.id}">${esc(b.nombre)}</option>`).join('')}</select>
+ <label for="br"${barberoFijo?' hidden':''}>Barbero</label><select id="br"${barberoFijo?' hidden':''}>${C.barberos.map(b=>`<option value="${b.id}">${esc(b.nombre)}</option>`).join('')}</select>
  <label for="dia">Fecha</label><input type="date" id="dia" min="${hoy}" value="${hoy}">
  <label>Hora</label><div class="hs" id="hs"></div>
  <form id="f" hidden><label for="nm">Tu nombre</label><input id="nm" autocomplete="name" required>
@@ -60,7 +63,7 @@ async function reservar(e){
  const nombre=$('#nm').value,telefono=$('#tl').value,barbero=$('#br').value,servicio=$('#sv').value,inicio=T;
  const servicioTexto=$('#sv').selectedOptions[0]?.text||'',barberoTexto=$('#br').selectedOptions[0]?.text||'';
  b.disabled=true;document.querySelectorAll('#sv,#br,#dia,#f input,#f select,#hs button').forEach(x=>x.disabled=true);
- const{data,error}=await sb.rpc('reservar_cita_publica',{p_slug:slug,p_nombre:nombre,p_telefono:telefono,p_barbero:barbero,p_servicio:servicio,p_inicio:inicio});
+ const{data,error}=await sb.rpc(barberoEnlace?'reservar_cita_publica_barbero':'reservar_cita_publica',{p_slug:slug,p_nombre:nombre,p_telefono:telefono,p_barbero:barbero,p_servicio:servicio,p_inicio:inicio});
  if(error){b.disabled=false;document.querySelectorAll('#sv,#br,#dia,#f input,#f select,#hs button').forEach(x=>x.disabled=false);toast(error.message);return horas()}
  const dia=new Date(inicio).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',timeZone:TZ});
  const tel=String(C.negocio.telefono||'').replace(/\D/g,''),num=tel.length===10?'57'+tel:tel,sv=servicioTexto,br=barberoTexto;
