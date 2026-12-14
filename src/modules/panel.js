@@ -170,7 +170,7 @@ export function crearModuloPanel(deps) {
    caja.innerHTML = cab(lista.length) + '<p class="rx-sub">Próximo mes · ' + TC.leyenda + '</p>' + (lista.length ? lista.map(fila).join('') : '<p class="rx-empty">No hay cumpleaños en el próximo mes. La fecha se guarda en la ficha de cada cliente.</p>');
    caja.querySelectorAll('[data-tarjeta]').forEach(b => b.onclick = async () => {
     const x = lista.find(y => y.c.id === b.dataset.tarjeta); if (!x) return; const nom = String(x.c.nombre || '').trim() || 'cliente', ant = b.textContent; b.disabled = true; b.textContent = 'Creando…';
-    try { await compartirTarjetaCumple({ nombre: nom, telefono: x.c.telefono, fotoUrl: x.c.foto_url, logoUrl: S.negocio?.logo_url || './logo-dhbarber.png', negocio: neg, regalo: TC.regalo, mensaje: msg(nom), toast }); }
+    try { await compartirTarjetaCumple({ nombre: nom, telefono: x.c.telefono, fotoUrl: x.c.foto_url, logoUrl: S.negocio?.logo_url || './logo-dhbarber.png', negocio: neg, regalo: TC.regalo, tema: S.negocio?.tarjeta_tema, mensaje: msg(nom), toast }); }
     catch (e) { toast('No se pudo crear la tarjeta: ' + (e?.message || e), true); }
     b.disabled = false; b.textContent = ant; });
   }

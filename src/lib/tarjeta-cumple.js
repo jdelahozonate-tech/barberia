@@ -16,7 +16,8 @@ function lineas(ctx, texto, ancho) {
   if (l) out.push(l);
   return out;
 }
-export async function dibujarTarjetaCumple({ nombre, fotoUrl, logoUrl, negocio, regalo }) {
+export async function dibujarTarjetaCumple({ nombre, fotoUrl, logoUrl, negocio, regalo, tema }) {
+  if (tema === 'destino') return dibujarTarjetaDestino({ nombre, fotoUrl, logoUrl, negocio, regalo });
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'), ORO = '#E8B84A', F = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
   const [foto, logo] = await Promise.all([cargarImagen(fotoUrl), cargarImagen(logoUrl)]);
@@ -56,8 +57,8 @@ export async function dibujarTarjetaCumple({ nombre, fotoUrl, logoUrl, negocio, 
   }
   return c;
 }
-export async function compartirTarjetaCumple({ nombre, telefono, fotoUrl, logoUrl, negocio, regalo, mensaje, toast }) {
-  const canvas = await dibujarTarjetaCumple({ nombre, fotoUrl, logoUrl, negocio, regalo });
+export async function compartirTarjetaCumple({ nombre, telefono, fotoUrl, logoUrl, negocio, regalo, mensaje, toast, tema }) {
+  const canvas = await dibujarTarjetaCumple({ nombre, fotoUrl, logoUrl, negocio, regalo, tema });
   const blob = await new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error('El navegador no pudo crear la imagen.')), 'image/jpeg', 0.92));
   const archivo = new File([blob], 'Cumpleanos-' + String(nombre).replace(/\s+/g, '-') + '.jpg', { type: 'image/jpeg' });
   if (navigator.canShare?.({ files: [archivo] })) {
@@ -67,4 +68,55 @@ export async function compartirTarjetaCumple({ nombre, telefono, fotoUrl, logoUr
   const tel = String(telefono || '').replace(/\D/g, ''), num = tel.length === 10 ? '57' + tel : tel;
   if (num.length >= 7) window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(mensaje), '_blank', 'noopener');
   toast?.('Tarjeta guardada. Adjúntala en el chat de WhatsApp.');
+}
+
+// Tarjeta con la identidad de Destino Barber: negro, plata y blanco, tipografía de barbería clásica.
+async function dibujarTarjetaDestino({ nombre, fotoUrl, logoUrl, negocio, regalo }) {
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), CX = W / 2;
+  const SERIF = '"Rye","Playfair Display","Georgia","Noto Serif","Times New Roman",serif', SANS = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  const [foto, logo] = await Promise.all([cargarImagen(fotoUrl), cargarImagen(logoUrl)]);
+  const plata = (y0, y1) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#c9ced6'); g.addColorStop(0.55, '#8f96a1'); g.addColorStop(1, '#f2f4f7'); return g; };
+  const espaciado = px => { try { x.letterSpacing = px + 'px'; } catch { /* navegadores sin soporte */ } };
+  x.fillStyle = '#080808'; x.fillRect(0, 0, W, H);
+  const v = x.createRadialGradient(CX, 330, 40, CX, 330, 760); v.addColorStop(0, 'rgba(210,214,222,0.22)'); v.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+  x.save(); x.translate(CX, 330); for (let i = 0; i < 36; i++) { x.rotate(Math.PI / 18); x.fillStyle = i % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(255,255,255,0.015)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(-70, -900); x.lineTo(70, -900); x.closePath(); x.fill(); } x.restore();
+  x.save(); x.beginPath(); x.rect(0, 0, W, H); x.rect(70, 70, W - 140, H - 140); x.clip('evenodd');
+  x.strokeStyle = 'rgba(255,255,255,0.07)'; x.lineWidth = 26; for (let i = -H; i < W + H; i += 70) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + H, H); x.stroke(); } x.restore();
+  const chispas = [[110, 150, 18], [960, 210, 14], [150, 520, 12], [940, 600, 20], [120, 930, 16], [965, 980, 12], [180, 1190, 14], [905, 1160, 18]];
+  for (const [px, py, r] of chispas) { x.save(); x.translate(px, py); x.fillStyle = 'rgba(255,255,255,0.85)'; x.beginPath(); x.moveTo(0, -r); x.quadraticCurveTo(0, 0, r, 0); x.quadraticCurveTo(0, 0, 0, r); x.quadraticCurveTo(0, 0, -r, 0); x.quadraticCurveTo(0, 0, 0, -r); x.fill(); x.restore(); }
+  x.strokeStyle = plata(30, H - 30); x.lineWidth = 5; x.strokeRect(34, 34, W - 68, H - 68);
+  x.lineWidth = 1.5; x.strokeRect(52, 52, W - 104, H - 104);
+  for (const [px, py] of [[34, 34], [W - 34, 34], [34, H - 34], [W - 34, H - 34]]) { x.save(); x.translate(px, py); x.rotate(Math.PI / 4); x.fillStyle = '#080808'; x.fillRect(-14, -14, 28, 28); x.strokeStyle = '#d7dbe2'; x.lineWidth = 3; x.strokeRect(-14, -14, 28, 28); x.restore(); }
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  const R = 150, LY = 245;
+  if (logo) {
+    x.save(); x.shadowColor = 'rgba(255,255,255,0.35)'; x.shadowBlur = 40; x.beginPath(); x.arc(CX, LY, R + 12, 0, 7); x.fillStyle = plata(LY - R, LY + R); x.fill(); x.restore();
+    x.beginPath(); x.arc(CX, LY, R + 4, 0, 7); x.fillStyle = '#080808'; x.fill();
+    x.drawImage(logo, CX - R, LY - R, 2 * R, 2 * R);
+  } else { x.fillStyle = plata(150, 330); x.font = `700 64px ${SERIF}`; x.fillText(String(negocio).toUpperCase(), CX, LY + 20); }
+  const titulo = (txt, y, max, tam) => { let t = tam; x.font = `900 ${t}px ${SERIF}`; espaciado(4); while (x.measureText(txt).width > max && t > 40) { t -= 4; x.font = `900 ${t}px ${SERIF}`; }
+    x.lineJoin = 'round'; x.lineWidth = 10; x.strokeStyle = '#000'; x.strokeText(txt, CX, y); x.fillStyle = plata(y - t, y + 10); x.fillText(txt, CX, y); espaciado(0); };
+  titulo('¡FELIZ', 505, W - 200, 96); titulo('CUMPLEAÑOS!', 610, W - 150, 112);
+  const sep = y => { x.strokeStyle = plata(y - 5, y + 5); x.lineWidth = 2; x.beginPath(); x.moveTo(150, y); x.lineTo(CX - 28, y); x.moveTo(CX + 28, y); x.lineTo(W - 150, y); x.stroke(); x.save(); x.translate(CX, y); x.rotate(Math.PI / 4); x.fillStyle = '#e8ebf0'; x.fillRect(-8, -8, 16, 16); x.restore(); };
+  sep(655);
+  const FY = 860, FR = 150;
+  x.save(); x.beginPath(); x.arc(CX, FY, FR + 30, 0, 7); x.clip(); x.fillStyle = '#f5f5f5'; x.fillRect(CX - FR - 30, FY - FR - 30, 2 * FR + 60, 2 * FR + 60);
+  x.strokeStyle = '#17181b'; x.lineWidth = 22; for (let i = -400; i < 400; i += 46) { x.beginPath(); x.moveTo(CX + i - 200, FY + 260); x.lineTo(CX + i + 200, FY - 260); x.stroke(); } x.restore();
+  x.beginPath(); x.arc(CX, FY, FR + 31, 0, 7); x.strokeStyle = plata(FY - FR, FY + FR); x.lineWidth = 4; x.stroke();
+  x.beginPath(); x.arc(CX, FY, FR + 4, 0, 7); x.fillStyle = '#080808'; x.fill();
+  x.save(); x.beginPath(); x.arc(CX, FY, FR, 0, 7); x.clip();
+  if (foto) { const k = Math.max(2 * FR / foto.width, 2 * FR / foto.height), w = foto.width * k, h = foto.height * k; x.drawImage(foto, CX - w / 2, FY - h / 2, w, h); }
+  else { const g = x.createLinearGradient(0, FY - FR, 0, FY + FR); g.addColorStop(0, '#2a2c31'); g.addColorStop(1, '#0e0f11'); x.fillStyle = g; x.fillRect(CX - FR, FY - FR, 2 * FR, 2 * FR); x.fillStyle = plata(FY - 90, FY + 90); x.font = `900 190px ${SERIF}`; x.textBaseline = 'middle'; x.fillText((String(nombre).trim()[0] || '?').toUpperCase(), CX, FY + 8); x.textBaseline = 'alphabetic'; }
+  x.restore();
+  let tam = 84; x.font = `900 ${tam}px ${SERIF}`; espaciado(2); while (x.measureText(nombre).width > W - 200 && tam > 40) { tam -= 4; x.font = `900 ${tam}px ${SERIF}`; }
+  x.fillStyle = '#ffffff'; x.shadowColor = 'rgba(255,255,255,0.35)'; x.shadowBlur = 18; x.fillText(nombre, CX, 1100); x.shadowBlur = 0; espaciado(0);
+  sep(1128);
+  x.fillStyle = '#c9ced6'; x.font = `400 34px ${SANS}`;
+  const ls = lineas(x, `Todo el equipo de ${negocio} te desea un día lleno de alegría y bendiciones.`, W - 260); ls.forEach((l, i) => x.fillText(l, CX, 1182 + i * 44));
+  let yb = 1228 + (ls.length - 1) * 44;
+  if (regalo) { x.fillStyle = plata(yb - 10, yb + 70); x.beginPath(); x.roundRect(130, yb, W - 260, 70, 35); x.fill(); x.fillStyle = '#0a0a0a'; x.font = `700 28px ${SANS}`; x.fillText('🎁 ' + regalo, CX, yb + 45); }
+  x.fillStyle = '#f4f5f7'; x.beginPath(); x.roundRect(170, H - 118, W - 340, 54, 8); x.fill();
+  x.fillStyle = '#0a0a0a'; x.font = `900 28px ${SERIF}`; espaciado(3); x.fillText('MARCANDO LA DIFERENCIA · SINCE 2022', CX, H - 82); espaciado(0);
+  return c;
 }
