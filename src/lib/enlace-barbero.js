@@ -1,3 +1,4 @@
+import { compartirTarjetaReserva } from './tarjeta-reserva.js';
 // Enlace personal de reservas de un barbero: las citas que lleguen por él quedan solo en su agenda.
 export function enlaceReservasBarbero(slug, barberoId) {
   const base = location.origin + location.pathname.replace(/[^/]*$/, '');
@@ -16,13 +17,24 @@ export async function copiarTexto(texto) {
 export function htmlEnlaceBarbero(url, esc) {
   return `<label for="lk-url">Enlace de reservas</label><input id="lk-url" value="${esc(url)}" readonly>
   <button type="button" class="btn sec block" id="lk-copiar">Copiar enlace</button>
-  <button type="button" class="btn sec block" id="lk-estado">Compartir en WhatsApp</button>`;
+  <button type="button" class="btn sec block" id="lk-estado">Compartir el enlace en WhatsApp</button>
+  <button type="button" class="btn block" id="lk-img">Crear imagen para mi estado</button>`;
 }
-export function conectarEnlaceBarbero({ $, url, nombreBarbero, nombreNegocio, toast }) {
+export function conectarEnlaceBarbero({ $, url, nombreBarbero, nombreNegocio, toast, sb, S, fotoUrl }) {
   $('#lk-copiar').onclick = async () => toast(await copiarTexto(url) ? 'Enlace copiado' : 'No se pudo copiar. Selecciónalo y cópialo a mano.', false);
   $('#lk-estado').onclick = async () => {
     const texto = textoEstado(url, nombreBarbero, nombreNegocio);
     if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
     toast(await copiarTexto(texto) ? 'Texto copiado. Pégalo en tu estado de WhatsApp.' : 'No se pudo copiar el texto.', false);
+  };
+  $('#lk-img').onclick = async () => {
+    const b = $('#lk-img'); if (b.disabled) return; b.disabled = true; const txt = b.textContent; b.textContent = 'Creando imagen…';
+    try {
+      const { data, error } = await sb.from('servicios').select('nombre,precio').eq('negocio_id', S.perfil.negocio_id).eq('estado', 'ACTIVO').or('categoria.is.null,categoria.neq.CITA').order('precio');
+      if (error) throw error;
+      const n = S.negocio, reserva = Number(n.reserva_barbero_valor) > 0 ? Number(n.reserva_barbero_valor) : 0;
+      await compartirTarjetaReserva({ barbero: nombreBarbero, fotoUrl, logoUrl: n.logo_url || './logo-dhbarber.png', negocio: nombreNegocio, servicios: data || [], reserva, tema: n.tarjeta_tema, texto: textoEstado(url, nombreBarbero, nombreNegocio), toast });
+    } catch (e) { toast('No se pudo crear la imagen: ' + (e?.message || e), true); }
+    b.disabled = false; b.textContent = txt;
   };
 }

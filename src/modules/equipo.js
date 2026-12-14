@@ -42,7 +42,7 @@ async function miPerfil(){
  if(S.negocio?.reserva_publica&&S.negocio?.slug){
   const url=enlaceReservasBarbero(S.negocio.slug,b.id);
   main.insertAdjacentHTML('beforeend',`<section class="card" style="margin-top:14px"><h3>Mi enlace de reservas</h3><p class="mute">Publícalo en tu estado de WhatsApp. Las citas que lleguen por este enlace son solo tuyas y no aparecen en la agenda de otro barbero.</p>${b.acepta_citas?htmlEnlaceBarbero(url,esc):'<p class="empty">Tu ficha no está recibiendo citas por internet. Pide a la administración que lo active.</p>'}</section>`);
-  if(b.acepta_citas)conectarEnlaceBarbero({$,url,nombreBarbero:b.nombre,nombreNegocio:S.negocio.nombre,toast});
+  if(b.acepta_citas)conectarEnlaceBarbero({$,url,nombreBarbero:b.nombre,nombreNegocio:S.negocio.nombre,toast,sb,S,fotoUrl:b.foto_url});
  }
  main.insertAdjacentHTML('beforeend','<section class="card" style="margin-top:14px"><h3>Cambiar mi contraseña</h3><p class="mute">Elige una contraseña nueva de mínimo 8 caracteres. La usarás la próxima vez que entres.</p><form id="pw-form"><label for="pw1">Contraseña nueva</label><input id="pw1" type="password" minlength="8" autocomplete="new-password" required><label for="pw2">Repite la contraseña</label><input id="pw2" type="password" minlength="8" autocomplete="new-password" required><label class="ver-pw"><input type="checkbox" id="ver-pw2"> Mostrar contraseñas</label><div class="acts"><button class="btn" id="pw-guardar">Guardar contraseña</button></div></form></section>');
  $('#ver-pw2').onchange=e=>{const t=e.target.checked?'text':'password';$('#pw1').type=t;$('#pw2').type=t};

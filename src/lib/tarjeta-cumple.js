@@ -1,5 +1,5 @@
 // Tarjeta de felicitación de cumpleaños (imagen JPG 1080×1350) dibujada en un canvas, con la foto del cliente si existe.
-async function cargarImagen(url) {
+export async function cargarImagen(url) {
   if (!url) return null;
   try {
     const r = await fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -7,7 +7,7 @@ async function cargarImagen(url) {
     return await createImageBitmap(await r.blob());
   } catch { return null; }
 }
-function lineas(ctx, texto, ancho) {
+export function lineas(ctx, texto, ancho) {
   const out = []; let l = '';
   for (const w of String(texto).split(/\s+/)) {
     const t = l ? l + ' ' + w : w;

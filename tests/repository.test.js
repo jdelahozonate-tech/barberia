@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v76/);
+  assert.match(sw, /barberia-v77/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v76/);
+  assert.match(sw, /barberia-v77/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v76/);
+  assert.match(sw, /barberia-v77/);
 });
 
 
@@ -1388,4 +1388,14 @@ test('enlace personal de reservas por barbero', () => {
   assert.match(readFileSync(resolve(root, 'src/modules/equipo.js'), 'utf8'), /Mi enlace de reservas/, 'el barbero ve su enlace en Mi perfil');
   assert.match(readFileSync(resolve(root, 'src/modules/catalogos.js'), 'utf8'), /lkb/, 'administración copia el enlace de cada barbero');
   assert.match(readFileSync(resolve(root, 'sw.js'), 'utf8'), /src\/lib\/enlace-barbero\.js/);
+});
+
+test('imagen de reservas para el estado de WhatsApp', () => {
+  const t = readFileSync(resolve(root, 'src/lib/tarjeta-reserva.js'), 'utf8');
+  assert.match(t, /1080/); assert.match(t, /1920/);
+  assert.match(t, /SERVICIOS/, 'lista los servicios con precio');
+  assert.match(t, /pierdes el valor de la reserva/, 'avisa la condición de la reserva');
+  assert.match(readFileSync(resolve(root, 'src/lib/enlace-barbero.js'), 'utf8'), /lk-img/, 'botón para crear la imagen');
+  assert.match(readFileSync(resolve(root, 'src/pages/reservar.js'), 'utf8'), /Reserva por adelantado/, 'la página de reservas muestra la condición');
+  assert.match(readFileSync(resolve(root, 'sw.js'), 'utf8'), /src\/lib\/tarjeta-reserva\.js/);
 });
