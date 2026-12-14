@@ -35,7 +35,7 @@ async function formulario(k,r,despues){
  const c=CFG[k],refs={},esServicios=k==='servicios',soloCrearCliente=k==='clientes'&&S.perfil.rol==='BARBERO';
  for(const[,,t]of c.f)if(t.startsWith('ref:')){const tb=t.slice(4),{data,error}=await sb.from(tb).select('id,nombre').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').order('nombre');if(error)return toast('No fue posible cargar las opciones de '+tb+': '+traducir(error.message),true);refs[tb]=data||[]}
  const campo=([n,l,t,req])=>{const v=r?r[n]??'':(n==='duracion_minutos'?30:n==='porcentaje_comision'?65:n==='modelo_pago'?'COMISION':'');const id='c_'+n;let el;
-  if(t==='bool')return `<label class="chk"><input type="checkbox" name="${n}"${(r?r[n]:true)?' checked':''}> ${l}</label>`;
+  if(t==='bool')return `<label class="chk"><input type="checkbox" name="${n}"${(r?r[n]:n!=='permite_paralelo')?' checked':''}> ${l}</label>`;
   if(t==='area')el=`<textarea id="${id}" name="${n}" rows="3">${esc(v)}</textarea>`;
   else if(t.startsWith('sel:'))el=`<select id="${id}" name="${n}">${t.slice(4).split(',').map(o=>`<option value="${o}"${o===v?' selected':''}>${bonito(o)}</option>`).join('')}</select>`;
   else if(t.startsWith('ref:'))el=`<select id="${id}" name="${n}"><option value="">Sin asignar</option>${refs[t.slice(4)].map(o=>`<option value="${o.id}"${o.id===v?' selected':''}>${esc(o.nombre)}</option>`).join('')}</select>`;

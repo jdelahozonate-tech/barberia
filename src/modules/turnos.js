@@ -59,7 +59,7 @@ export function crearModuloTurnos(deps) {
   const en90 = new Date(ahora.getTime() + 90 * 60000).toISOString();
   const [rb, ra, rau, rh, rc] = await Promise.all([
    sb.from('barberos').select('id,nombre').eq('negocio_id', neg).eq('estado', 'ACTIVO').order('nombre'),
-   sb.from('atenciones').select('id,barbero_id,cliente_id,cliente_nombre,servicio_id,estado,inicio,fin_estimado,terminado_en,servicios(nombre)').eq('negocio_id', neg).in('estado', ['EN_ATENCION', 'REALIZADO']).order('inicio'),
+   sb.from('atenciones').select('id,barbero_id,cliente_id,cliente_nombre,servicio_id,estado,inicio,fin_estimado,terminado_en,servicios(nombre,permite_paralelo)').eq('negocio_id', neg).in('estado', ['EN_ATENCION', 'REALIZADO']).order('inicio'),
    sb.from('ausencias_barbero').select('id,barbero_id,desde,hasta,motivo').eq('negocio_id', neg).gt('hasta', ahora.toISOString()).order('desde'),
    sb.from('horarios_barbero').select('barbero_id,dia_semana').eq('negocio_id', neg),
    sb.from('citas').select('barbero_id,inicio').eq('negocio_id', neg).in('estado', ['PENDIENTE', 'CONFIRMADA']).gte('inicio', ahora.toISOString()).lt('inicio', en90).order('inicio')
@@ -69,16 +69,19 @@ export function crearModuloTurnos(deps) {
   const A = ra.data || [], AU = rau.data || [], HO = rh.data || [], C = rc.data || [];
   const nombreBarbero = id => (rb.data || []).find(b => b.id === id)?.nombre || 'Barbero';
   const B = (rb.data || []).map(b => {
-   const en = A.find(a => a.barbero_id === b.id && a.estado === 'EN_ATENCION');
+   const ens = A.filter(a => a.barbero_id === b.id && a.estado === 'EN_ATENCION').sort((x, y) => new Date(x.fin_estimado) - new Date(y.fin_estimado)), en = ens[0];
+   const puedeOtro = ens.length === 1 && !!en.servicios?.permite_paralelo;
    const aus = AU.find(x => x.barbero_id === b.id && new Date(x.desde) <= ahora);
    const H = HO.filter(h => h.barbero_id === b.id);
    const descansoSemanal = H.length > 0 && !H.some(h => h.dia_semana === dia);
    const est = en ? 'ocupado' : (aus || descansoSemanal) ? 'descanso' : 'libre';
-   return { ...b, en, aus, descansoSemanal, est, cita: C.find(c => c.barbero_id === b.id), futuros: AU.filter(x => x.barbero_id === b.id && new Date(x.desde) > ahora) };
+   return { ...b, en, ens, puedeOtro, aus, descansoSemanal, est, cita: C.find(c => c.barbero_id === b.id), futuros: AU.filter(x => x.barbero_id === b.id && new Date(x.desde) > ahora) };
   });
   const libres = B.filter(b => b.est === 'libre'), ocupados = B.filter(b => b.est === 'ocupado').sort((x, y) => new Date(x.en.fin_estimado) - new Date(y.en.fin_estimado));
   let resumen;
-  if (libres.length) resumen = `<div class="tn-resumen">Libres ahora: ${libres.map(b => esc(b.nombre)).join(', ')}</div>`;
+  const conEspera = B.filter(b => b.puedeOtro);
+  if (libres.length) resumen = `<div class="tn-resumen">Libres ahora: ${libres.map(b => esc(b.nombre)).join(', ')}</div>` + (conEspera.length ? `<div class="tn-resumen ocupado">Pueden recibir otro cliente mientras esperan: ${conEspera.map(b => esc(b.nombre)).join(', ')}</div>` : '');
+  else if (conEspera.length) resumen = `<div class="tn-resumen ocupado">Nadie libre, pero pueden recibir otro cliente mientras esperan: ${conEspera.map(b => esc(b.nombre)).join(', ')}.</div>`;
   else if (ocupados.length) {
    const p = ocupados[0], falta = mins(new Date(p.en.fin_estimado) - ahora);
    resumen = `<div class="tn-resumen ocupado">Todos ocupados. El primero en liberarse es ${esc(p.nombre)} ${falta > 0 ? 'en ~' + falta + ' min (' + esc(hora(p.en.fin_estimado)) + ')' : 'en cualquier momento'}.</div>`;
@@ -90,9 +93,9 @@ export function crearModuloTurnos(deps) {
     cuerpo = '<p class="tn-sub">Disponible para atender.</p>' + (b.cita ? `<p class="tn-sub">Tiene cita a las ${esc(hora(b.cita.inicio))}</p>` : '');
     acts = `<button class="btn" data-asig="${b.id}">Asignar cliente</button><button class="btn sec" data-desc="${b.id}">Descanso</button>`;
    } else if (b.est === 'ocupado') {
-    const falta = mins(new Date(b.en.fin_estimado) - ahora), pasado = falta < 0;
-    cuerpo = `<p class="tn-sub"><b>${esc(b.en.cliente_nombre || 'Cliente de paso')}</b> · ${esc(b.en.servicios?.nombre || 'Servicio')}</p><p class="tn-sub">Desde ${esc(hora(b.en.inicio))} · ${pasado ? 'se pasó ' + (-falta) + ' min del estimado' : 'termina ~' + esc(hora(b.en.fin_estimado)) + ' (en ' + falta + ' min)'}</p>`;
-    acts = `<button class="btn sec" data-term="${b.en.id}">Marcar terminado</button><button class="btn sec" data-canc="${b.en.id}">Cancelar</button>`;
+    const lineaAt = a => { const falta = mins(new Date(a.fin_estimado) - ahora), pasado = falta < 0; return `<p class="tn-sub"><b>${esc(a.cliente_nombre || 'Cliente de paso')}</b> · ${esc(a.servicios?.nombre || 'Servicio')}</p><p class="tn-sub">Desde ${esc(hora(a.inicio))} · ${pasado ? 'se pasó ' + (-falta) + ' min del estimado' : 'termina ~' + esc(hora(a.fin_estimado)) + ' (en ' + falta + ' min)'}</p>`; };
+    cuerpo = b.ens.map(lineaAt).join('<hr style="border:0;border-top:1px solid #E3E8EE;margin:8px 0">') + (b.puedeOtro ? '<p class="tn-sub">Servicio con tiempo de espera: puede atender a otro cliente.</p>' : '');
+    acts = (b.puedeOtro ? `<button class="btn" data-asig="${b.id}">Asignar otro cliente</button>` : '') + b.ens.map(a => { const n = b.ens.length > 1 ? ' (' + esc((a.cliente_nombre || 'cliente').split(' ')[0]) + ')' : ''; return `<button class="btn sec" data-term="${a.id}">Marcar terminado${n}</button><button class="btn sec" data-canc="${a.id}">Cancelar${n}</button>`; }).join('');
    } else {
     cuerpo = b.aus ? `<p class="tn-sub">Descanso hasta ${esc(diaLargo(b.aus.hasta))} ${esc(hora(b.aus.hasta))}${b.aus.motivo ? ' · ' + esc(b.aus.motivo) : ''}</p>` : '<p class="tn-sub">Hoy es su día de descanso según su horario.</p>';
     acts = b.aus ? `<button class="btn sec" data-volver="${b.aus.id}">Volver a disponible</button>` : '';
@@ -209,19 +212,18 @@ export function crearModuloTurnos(deps) {
   const { data, error } = await sb.from('atenciones').select('id,cliente_nombre,estado,inicio,fin_estimado,terminado_en,servicios(nombre)')
    .eq('negocio_id', S.perfil.negocio_id).eq('barbero_id', bid).gte('inicio', ini.toISOString()).order('inicio', { ascending: false });
   if (error) return toast('No fue posible cargar tus servicios: ' + traducir(error.message), true);
-  const L = data || [], en = L.find(a => a.estado === 'EN_ATENCION'), pend = L.filter(a => a.estado === 'REALIZADO'), cobr = L.filter(a => a.estado === 'COBRADO');
+  const L = data || [], ens = L.filter(a => a.estado === 'EN_ATENCION').reverse(), pend = L.filter(a => a.estado === 'REALIZADO'), cobr = L.filter(a => a.estado === 'COBRADO');
   const fila = a => `<div class="tn-fila"><span><b>${esc(a.cliente_nombre || 'Cliente de paso')}</b><small>${esc(a.servicios?.nombre || 'Servicio')} · ${esc(hora(a.inicio))}</small></span></div>`;
   main.innerHTML = `<section class="tn" id="tn-raiz"><h2 style="margin:0">Mis servicios de hoy</h2>
-   ${en ? `<div class="tn-grande"><div class="tn-est" style="color:#9A5B00">Atendiendo ahora</div><h3>${esc(en.cliente_nombre || 'Cliente de paso')}</h3><p class="tn-sub">${esc(en.servicios?.nombre || 'Servicio')} · desde ${esc(hora(en.inicio))}</p><button class="btn" id="tn-listo">✔ Servicio realizado</button></div>` : '<div class="tn-resumen nadie">No tienes un cliente asignado. Cuando caja te asigne uno, aparecerá aquí.</div>'}
+   ${ens.length ? ens.map(en => `<div class="tn-grande"><div class="tn-est" style="color:#9A5B00">Atendiendo ahora</div><h3>${esc(en.cliente_nombre || 'Cliente de paso')}</h3><p class="tn-sub">${esc(en.servicios?.nombre || 'Servicio')} · desde ${esc(hora(en.inicio))}</p><button class="btn" data-listo="${en.id}">✔ Servicio realizado</button></div>`).join('') : '<div class="tn-resumen nadie">No tienes un cliente asignado. Cuando caja te asigne uno, aparecerá aquí.</div>'}
    <div><h3>Pendientes de pago en caja (${pend.length})</h3><div class="tn-lista">${pend.length ? pend.map(fila).join('') : '<p class="tn-vacio">Ninguno.</p>'}</div></div>
    <div><h3>Cobrados hoy (${cobr.length})</h3><div class="tn-lista">${cobr.length ? cobr.map(fila).join('') : '<p class="tn-vacio">Aún no hay servicios cobrados.</p>'}</div></div></section>`;
-  const b = $('#tn-listo');
-  if (b) b.onclick = async () => {
+  document.querySelectorAll('#tn-raiz [data-listo]').forEach(b => b.onclick = async () => {
    b.disabled = true;
-   const { error: e2 } = await sb.rpc('terminar_atencion', { p_id: en.id });
+   const { error: e2 } = await sb.rpc('terminar_atencion', { p_id: b.dataset.listo });
    if (e2) { b.disabled = false; return toast(traducir(e2.message), true); }
    toast('Listo, el cliente pasa a caja a pagar'); misServicios();
-  };
+  });
   vigilar('misservicios', misServicios);
  }
 
