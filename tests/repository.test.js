@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v73/);
+  assert.match(sw, /barberia-v74/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v73/);
+  assert.match(sw, /barberia-v74/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v73/);
+  assert.match(sw, /barberia-v74/);
 });
 
 
@@ -904,7 +904,7 @@ test('Inicio muestra la tarjeta de próximos cumpleaños con WhatsApp y regalo',
   assert.match(inicio, /id="cumple-card"/);
   assert.match(inicio, /async function cumpleanos\(\)/);
   assert.match(inicio, /Próximos cumpleaños/);
-  assert.match(inicio, /corte básico y 50% de descuento/);
+  assert.match(inicio, /textoCumple\(S\.negocio/);
   assert.match(inicio, /wa\.me\//);
 });
 
@@ -1366,4 +1366,13 @@ test('turnos: servicio con tiempo de espera permite un segundo cliente', () => {
   assert.match(cfg, /permite_paralelo/, 'el servicio tiene la casilla de tiempo de espera');
   assert.match(tn, /Asignar otro cliente/, 'se puede asignar otro cliente durante el tiempo de espera');
   assert.match(tn, /data-listo/, 'el barbero termina cada atención por separado');
+});
+
+test('cumpleaños: promoción por negocio y logo de Destino Barber', async () => {
+  const { textoCumple } = await import('../src/lib/cumpleanos.js');
+  assert.match(textoCumple(null, 'Dhbarber').mensaje('Ana'), /50% de descuento/, 'sin configuración se mantiene la promoción de siempre');
+  const solo = textoCumple({ cumple_promocion: '' }, 'Destino Barber');
+  assert.equal(solo.regalo, '', 'Destino solo felicita: la tarjeta no lleva regalo');
+  assert.doesNotMatch(solo.mensaje('Ana'), /descuento|regalarte/, 'el mensaje de Destino no promete promociones');
+  assert.ok(existsSync(new URL('../logo-destino-barber.png', import.meta.url)), 'el logo de Destino está en el sitio');
 });

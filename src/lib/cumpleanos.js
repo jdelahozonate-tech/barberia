@@ -11,3 +11,16 @@ export function proximosCumpleanos(clientes, hoy, dias = 30) {
     return { c, f, dias: Math.round((f - base) / 864e5) };
   }).filter(x => x.dias <= dias).sort((a, b) => a.dias - b.dias || String(a.c.nombre).localeCompare(String(b.c.nombre)));
 }
+
+// Texto de felicitación según el negocio. negocio.cumple_promocion: null = promoción por defecto,
+// '' = solo felicitar (sin regalo), otro texto = esa promoción.
+const PROMO_DEFECTO = 'corte básico + 50% de descuento en otros servicios';
+export function textoCumple(negocio, nombreNegocio) {
+  const p = negocio?.cumple_promocion;
+  const promo = p === null || p === undefined ? PROMO_DEFECTO : String(p).trim();
+  const lugar = nombreNegocio || negocio?.nombre || 'la barbería';
+  const mensaje = nombre => promo
+    ? 'Hola ' + nombre + ', ¡feliz cumpleaños de parte de ' + lugar + '! 🎂 Queremos regalarte ' + promo + '. Pásate cuando quieras y reclama tu regalo.'
+    : 'Hola ' + nombre + ', ¡feliz cumpleaños de parte de ' + lugar + '! 🎂 Te deseamos un día lleno de alegría y muchas bendiciones. Gracias por ser parte de nuestra familia.';
+  return { promo, regalo: promo ? 'Regalo: ' + promo : '', mensaje, leyenda: promo ? 'Regalo: ' + promo : 'Felicitación de cumpleaños' };
+}

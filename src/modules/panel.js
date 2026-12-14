@@ -1,7 +1,7 @@
 // Panel gerencial: KPIs con comparación, tendencia, composición, rankings, horas pico y lecturas automáticas.
 import { inyectarEstilos, abrirDetalle, compacto, lineaSVG, activarTooltip, donutSVG, barrasVSVG } from './ui.js';
 import { calcularGanancia } from '../lib/ganancia-calculo.js';
-import { proximosCumpleanos } from '../lib/cumpleanos.js';
+import { proximosCumpleanos, textoCumple } from '../lib/cumpleanos.js';
 import { compartirTarjetaCumple } from '../lib/tarjeta-cumple.js';
 export function crearModuloPanel(deps) {
  const { $, dlg, sb, S, esc, dinero, bonito, toast, traducir, porConfirmar } = deps;
@@ -164,13 +164,13 @@ export function crearModuloPanel(deps) {
    if (error) { caja.innerHTML = cab(0) + '<p class="rx-sub">No se pudieron cargar los cumpleaños. Revisa tu conexión.</p>'; return; }
    const zona = S.negocio?.zona_horaria || 'America/Bogota', hoy = new Intl.DateTimeFormat('en-CA', { timeZone: zona }).format(new Date());
    const lista = proximosCumpleanos(data, hoy, 30), neg = S.negocio?.nombre || 'DH BARBER', cuando = n => n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : 'En ' + n + ' días';
-   const msg = nom => 'Hola ' + nom + ', ¡feliz cumpleaños de parte de ' + neg + '! 🎂 Queremos regalarte un corte básico y 50% de descuento en los demás servicios de la barbería. Pásate cuando quieras y reclama tu regalo.';
+   const TC = textoCumple(S.negocio, neg), msg = TC.mensaje;
    const fila = x => { const tel = String(x.c.telefono || '').replace(/\D/g, ''), num = tel.length === 10 ? '57' + tel : tel, nom = String(x.c.nombre || '').trim() || 'cliente', f = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(x.f));
     return `<div class="rx-row" style="cursor:default${x.dias <= 2 ? ';background:#fff8e6;border-radius:8px;padding-left:8px;padding-right:8px' : ''}"><span><b>${cuando(x.dias)}</b> · ${esc(f)}<br><small>${esc(nom)}${tel ? ' · ' + esc(x.c.telefono) : ' · Sin teléfono'}</small></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn" data-tarjeta="${x.c.id}" style="white-space:nowrap">🎁 Tarjeta</button>${num.length >= 7 ? `<a class="btn sec" style="text-decoration:none;white-space:nowrap" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(msg(nom))}">Solo texto</a>` : ''}</span></div>`; };
-   caja.innerHTML = cab(lista.length) + '<p class="rx-sub">Próximo mes · Regalo: corte básico + 50% de descuento en otros servicios</p>' + (lista.length ? lista.map(fila).join('') : '<p class="rx-empty">No hay cumpleaños en el próximo mes. La fecha se guarda en la ficha de cada cliente.</p>');
+   caja.innerHTML = cab(lista.length) + '<p class="rx-sub">Próximo mes · ' + TC.leyenda + '</p>' + (lista.length ? lista.map(fila).join('') : '<p class="rx-empty">No hay cumpleaños en el próximo mes. La fecha se guarda en la ficha de cada cliente.</p>');
    caja.querySelectorAll('[data-tarjeta]').forEach(b => b.onclick = async () => {
     const x = lista.find(y => y.c.id === b.dataset.tarjeta); if (!x) return; const nom = String(x.c.nombre || '').trim() || 'cliente', ant = b.textContent; b.disabled = true; b.textContent = 'Creando…';
-    try { await compartirTarjetaCumple({ nombre: nom, telefono: x.c.telefono, fotoUrl: x.c.foto_url, logoUrl: S.negocio?.logo_url || './logo-dhbarber.png', negocio: neg, regalo: 'Regalo: corte básico + 50% de descuento en otros servicios', mensaje: msg(nom), toast }); }
+    try { await compartirTarjetaCumple({ nombre: nom, telefono: x.c.telefono, fotoUrl: x.c.foto_url, logoUrl: S.negocio?.logo_url || './logo-dhbarber.png', negocio: neg, regalo: TC.regalo, mensaje: msg(nom), toast }); }
     catch (e) { toast('No se pudo crear la tarjeta: ' + (e?.message || e), true); }
     b.disabled = false; b.textContent = ant; });
   }
