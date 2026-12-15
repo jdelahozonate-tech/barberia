@@ -43,8 +43,8 @@ export function crearModuloNotificaciones({ $, sb, S, esc, toast }) {
     });
    }
    if(preferencias.citas_nuevas){
-    const{data:nuevas,error:errorNuevas}=await sb.from('citas').select('id,inicio,clientes(nombre),servicios(nombre),barberos(nombre)').eq('negocio_id',S.perfil.negocio_id).eq('estado','CONFIRMADA').eq('origen','PUBLICA').gte('creado_en',new Date(ahora.getTime()-12*3600*1000).toISOString()).gte('inicio',ahora.toISOString()).order('inicio').limit(50);
-    if(!errorNuevas)(nuevas||[]).forEach(c=>registrar('nueva_'+c.id,'Cita nueva reservada',(c.clientes?.nombre||'Cliente')+' · '+new Date(c.inicio).toLocaleString('es-CO',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+(c.servicios?.nombre||'Servicio')+(c.barberos?.nombre?' con '+c.barberos.nombre:''),'cita-nueva'));
+    const{data:nuevas,error:errorNuevas}=await sb.from('citas').select('id,inicio,estado,barbero_id,clientes(nombre),servicios(nombre),barberos(nombre)').eq('negocio_id',S.perfil.negocio_id).in('estado',['PENDIENTE','CONFIRMADA']).eq('origen','PUBLICA').gte('creado_en',new Date(ahora.getTime()-12*3600*1000).toISOString()).gte('inicio',ahora.toISOString()).order('inicio').limit(50);
+    if(!errorNuevas)(nuevas||[]).filter(c=>S.perfil.rol!=='BARBERO'||c.barbero_id===S.perfil.barbero_id).forEach(c=>registrar('nueva_'+c.id,c.estado==='PENDIENTE'?'Cita por confirmar':'Cita nueva reservada',(c.clientes?.nombre||'Cliente')+' · '+new Date(c.inicio).toLocaleString('es-CO',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+(c.servicios?.nombre||'Servicio')+(c.barberos?.nombre?' con '+c.barberos.nombre:''),'cita-nueva'));
    }
    if(preferencias.cumpleanos){
     const zona=S.negocio?.zona_horaria||'America/Bogota',manana=new Intl.DateTimeFormat('en-CA',{timeZone:zona}).format(new Date(ahora.getTime()+48*3600*1000));

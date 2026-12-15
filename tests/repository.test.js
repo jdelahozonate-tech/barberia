@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v78/);
+  assert.match(sw, /barberia-v79/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -498,7 +498,7 @@ test('la interfaz reserva edición administrativa de catálogos, citas, ventas y
   assert.ok(cfg.includes("clientes:{t:'Clientes',uno:'cliente',w:ADM"));
   assert.ok(ventas.includes("abierta=v.estado_venta==='PENDIENTE'&&admin"));
   assert.ok(ventas.includes("admin&&v.estado_venta!=='ANULADA'"));
-  assert.ok(agenda.includes("const admin=['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol);"));
+  assert.ok(agenda.includes("const admin=['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol),gestiona="));
   assert.ok(agenda.includes('Vista de solo lectura'));
   assert.ok(agenda.includes("if(admin)$('#df').onsubmit=async e=>"));
   assert.ok(equipo.includes('Solo administración puede gestionar el equipo.'));
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v78/);
+  assert.match(sw, /barberia-v79/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v78/);
+  assert.match(sw, /barberia-v79/);
 });
 
 
@@ -1398,4 +1398,15 @@ test('imagen de reservas para el estado de WhatsApp', () => {
   assert.match(readFileSync(resolve(root, 'src/lib/enlace-barbero.js'), 'utf8'), /lk-img/, 'botón para crear la imagen');
   assert.match(readFileSync(resolve(root, 'src/pages/reservar.js'), 'utf8'), /Reserva por adelantado/, 'la página de reservas muestra la condición');
   assert.match(readFileSync(resolve(root, 'sw.js'), 'utf8'), /src\/lib\/tarjeta-reserva\.js/);
+});
+
+test('el barbero confirma o rechaza las citas de su enlace', () => {
+  const a = readFileSync(resolve(root, 'src/modules/agenda.js'), 'utf8');
+  assert.match(a, /gestiona=admin\|\|\(S\.perfil\.rol==='BARBERO'/, 'el barbero gestiona sus propias citas');
+  assert.match(a, /Esta cita espera tu confirmación/, 'el barbero ve la cita pendiente y puede confirmarla');
+  assert.match(a, /if\(gestiona&&cf\)/); assert.match(a, /if\(gestiona&&rj\)/);
+  const n = readFileSync(resolve(root, 'src/modules/notificaciones.js'), 'utf8');
+  assert.match(n, /Cita por confirmar/, 'aviso de cita pendiente');
+  assert.match(n, /c\.barbero_id===S\.perfil\.barbero_id/, 'el barbero solo recibe avisos de sus citas');
+  assert.ok(existsSync(new URL('../supabase/migrations/20261214220000_barbero_confirma_citas_de_su_enlace.sql', import.meta.url)));
 });
