@@ -140,7 +140,7 @@ async function nuevaCita(){
   dlg.close();toast('Cita agendada.'+avisoFoto,!!avisoFoto);S.dia=partesNegocio(i.toISOString()).fecha;agenda()};
 }
 function editarCita(c){
- const admin=['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol),gestiona=admin||(S.perfil.rol==='BARBERO'&&!!S.perfil.barbero_id&&c.barbero_id===S.perfil.barbero_id);
+ const admin=['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol),gestiona=admin||(S.perfil.rol==='BARBERO'&&!!S.negocio?.enlace_barbero_activo&&!!S.perfil.barbero_id&&c.barbero_id===S.perfil.barbero_id);
  const E=['CONFIRMADA','ATENDIDA','CANCELADA'],estadoActual=c.estado==='PENDIENTE'?'CONFIRMADA':c.estado;if(!E.includes(estadoActual))E.push(estadoActual);
  const dur=Number(c.servicios?.duracion_minutos||Math.max(0,(new Date(c.fin)-new Date(c.inicio))/60000));
  const local=valorLocal(c.inicio);

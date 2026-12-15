@@ -2,7 +2,7 @@ import { sb } from "../lib/supabase.js";
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dinero=n=>new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(n||0);
-const TZ='America/Bogota',slug=new URLSearchParams(location.search).get('n')||'',barberoEnlace=new URLSearchParams(location.search).get('b')||'';
+const TZ='America/Bogota',slug=new URLSearchParams(location.search).get('n')||'';let barberoEnlace=new URLSearchParams(location.search).get('b')||'';
 const f2=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const hh=t=>new Date(t).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',timeZone:TZ});
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.className='show';clearTimeout(tt);tt=setTimeout(()=>t.className='',4500)}
@@ -10,7 +10,7 @@ let C,T=null,consultaHoras=0,productosPublicos=[],carritoProductos=new Map();
 (async()=>{
  let{data,error}=await sb.rpc('catalogo_publico',{p_slug:slug});
  if(error||!data||!data.negocio){const alterno=await sb.rpc('negocio_productos_publico',{p_slug:slug});if(alterno.error||!alterno.data?.negocio)return app.innerHTML='<h1>Enlace no disponible</h1><p class="mute">No encontramos esta barbería o su catálogo público no está disponible.</p>';data=alterno.data;}
- C=data;
+ C=data;if(!C.negocio?.enlace_barbero_activo)barberoEnlace='';
  C.servicios=Array.isArray(C.servicios)?C.servicios:[];C.barberos=Array.isArray(C.barberos)?C.barberos:[];
  // Enlace personal de un barbero: solo se puede reservar con él y las citas quedan en su agenda.
  let barberoFijo=null,sinBarbero=false;

@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v79/);
+  assert.match(sw, /barberia-v80/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v79/);
+  assert.match(sw, /barberia-v80/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v79/);
+  assert.match(sw, /barberia-v80/);
 });
 
 
@@ -1409,4 +1409,12 @@ test('el barbero confirma o rechaza las citas de su enlace', () => {
   assert.match(n, /Cita por confirmar/, 'aviso de cita pendiente');
   assert.match(n, /c\.barbero_id===S\.perfil\.barbero_id/, 'el barbero solo recibe avisos de sus citas');
   assert.ok(existsSync(new URL('../supabase/migrations/20261214220000_barbero_confirma_citas_de_su_enlace.sql', import.meta.url)));
+});
+
+test('el enlace por barbero y la confirmación del barbero solo funcionan en negocios que lo tienen activado', () => {
+  for (const f of ['src/modules/agenda.js', 'src/modules/equipo.js', 'src/modules/catalogos.js', 'src/modules/notificaciones.js', 'src/pages/reservar.js'])
+    assert.match(readFileSync(resolve(root, f), 'utf8'), /enlace_barbero_activo/, f + ' respeta el interruptor por negocio');
+  const m = readFileSync(resolve(root, 'supabase/migrations/20261214230000_enlace_barbero_solo_destino.sql'), 'utf8');
+  assert.match(m, /enlace_barbero_activo boolean not null default false/, 'apagado por defecto');
+  assert.match(m, /fe12118c-488b-4246-bf5c-e28070f71a77/, 'encendido solo para Destino');
 });
