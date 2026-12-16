@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v81/);
+  assert.match(sw, /barberia-v82/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v81/);
+  assert.match(sw, /barberia-v82/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v81/);
+  assert.match(sw, /barberia-v82/);
 });
 
 
@@ -1428,4 +1428,13 @@ test('traslados Efectivo↔Nequi en los dos sentidos solo en negocios con el int
   const m = readFileSync(resolve(root, 'supabase/migrations/20261215210000_traslados_nequi_a_efectivo_destino.sql'), 'utf8');
   assert.match(m, /traslados_dos_sentidos boolean not null default false/, 'apagado por defecto');
   assert.match(m, /fe12118c-488b-4246-bf5c-e28070f71a77/, 'encendido solo para Destino');
+});
+
+test('ventas: filtro de saldo pendiente para cobrar fiados desde el listado', () => {
+  const v = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
+  assert.match(v, /filtro-pago-venta/, 'selector de estado de pago');
+  assert.match(v, /gt\('saldo_pendiente',0\)\.neq\('estado_venta','ANULADA'\)/, 'trae todas las ventas con saldo, sin límite de fechas');
+  assert.match(v, /Por cobrar: /, 'resumen de lo que debe cada cliente');
+  assert.match(v, /abre la caja/, 'avisa cuando la caja está cerrada y no se puede cobrar');
+  assert.match(v, /registrar_abono_venta_transaccional/, 'el cobro usa el mismo registro de abonos de siempre');
 });

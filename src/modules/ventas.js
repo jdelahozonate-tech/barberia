@@ -36,9 +36,12 @@ function rangoVentas(filtro,desde,hasta){
 async function ventas(){
  const esBarbero=S.perfil.rol==='BARBERO';
  const filtro=S.filtroVentas||'HOY',desde=S.ventasDesde||fechaEnZona(),hasta=S.ventasHasta||desde;
- const rango=rangoVentas(filtro,desde,hasta);
+ const rango=rangoVentas(filtro,desde,hasta),soloSaldo=S.filtroPagoVenta==='SALDO';
+ let consultaVentas=sb.from('ventas').select('*,clientes(nombre,telefono),barberos(nombre)').eq('negocio_id',S.perfil.negocio_id);
+ // Con saldo pendiente se muestran todas las fechas, para cobrar sin buscar venta por venta.
+ consultaVentas=soloSaldo?consultaVentas.gt('saldo_pendiente',0).neq('estado_venta','ANULADA').order('fecha_hora',{ascending:true}).limit(500):consultaVentas.gte('fecha_hora',rango.desde).lt('fecha_hora',rango.hasta).order('fecha_hora',{ascending:false}).limit(500);
  const[{data,error},{data:citas,error:errorCitas}]=await Promise.all([
-  mio(sb.from('ventas').select('*,clientes(nombre,telefono),barberos(nombre)').eq('negocio_id',S.perfil.negocio_id).gte('fecha_hora',rango.desde).lt('fecha_hora',rango.hasta).order('fecha_hora',{ascending:false}).limit(500)),
+  mio(consultaVentas),
   mio(sb.from('citas').select('id,cliente_id,barbero_id,servicio_id,reserva_barbero,inicio,fin,estado,clientes(nombre),barberos(nombre),servicios(nombre,precio)').eq('negocio_id',S.perfil.negocio_id).in('estado',['PENDIENTE','CONFIRMADA','ATENDIDA']).order('inicio',{ascending:false}).limit(100))
  ]);
  if(error)return toast(traducir(error.message),true);
@@ -66,21 +69,32 @@ async function ventas(){
  const etiquetasTipo={PRODUCTOS:'Productos',SERVICIOS:'Servicios',MIXTA:'Mixta',OTRA:'Sin clasificar'};
  const coloresTipo={PRODUCTOS:'background:#e8f5ec;color:#176b36;border:1px solid #b9e1c5',SERVICIOS:'background:#eaf1ff;color:#2454a6;border:1px solid #c5d6fb',MIXTA:'background:#fff3df;color:#8a5200;border:1px solid #f0d4a3',OTRA:'background:#f1f2f4;color:#555;border:1px solid #ddd'};
  const activa=k=>filtro===k?'':'sec';
+ let resumenSaldos='';
+ if(soloSaldo){
+  const porCliente=new Map();
+  ventasFiltradas.forEach(v=>{const k=v.cliente_id||'paso',g=porCliente.get(k)||{nombre:v.clientes?.nombre||'Cliente de paso',telefono:v.clientes?.telefono||'',n:0,total:0};g.n++;g.total+=Number(v.saldo_pendiente)||0;porCliente.set(k,g)});
+  const grupos=[...porCliente.values()].sort((a,b)=>b.total-a.total),granTotal=grupos.reduce((t,g)=>t+g.total,0);
+  resumenSaldos=`<section class="card"><h3>Por cobrar: ${dinero(granTotal)}</h3><p class="mute">${grupos.length} cliente${grupos.length===1?'':'s'} con saldo pendiente. Toca una venta de la lista para registrar el pago.</p>${grupos.map(g=>`<div class="row" style="cursor:default"><span><strong>${esc(g.nombre)}</strong><br><small>${g.n} venta${g.n===1?'':'s'}${g.telefono?' · '+esc(g.telefono):''}</small></span><strong>${dinero(g.total)}</strong></div>`).join('')}</section>`;
+ }
  $('#main').innerHTML=`<div class="head"><h2>${esBarbero?'Cobros de servicios':'Ventas'}</h2><button class="btn" id="nv">${esBarbero?'Registrar servicio':'Nueva venta'}</button></div>
  ${esBarbero?'':'<div class="product-tabs"><button class="btn sec" id="vp">Venta de productos</button><button class="btn sec" id="vs">Venta de servicios</button><button class="btn sec" id="vm">Venta mixta</button></div>'}
  <section><h3>Filtros</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end;max-width:680px">
  <label for="filtro-periodo" style="display:grid;gap:5px">Período
- <select id="filtro-periodo" style="width:100%;min-width:0;padding:10px;border:1px solid var(--borde,#ccc);border-radius:8px;background:var(--panel,#fff);color:inherit">
+ <select id="filtro-periodo"${soloSaldo?' disabled title="Con saldo pendiente se muestran todas las fechas"':''} style="width:100%;min-width:0;padding:10px;border:1px solid var(--borde,#ccc);border-radius:8px;background:var(--panel,#fff);color:inherit">
  <option value="HOY" data-filtro-ventas="HOY" ${filtro==='HOY'?'selected':''}>Hoy</option><option value="SEMANA" data-filtro-ventas="SEMANA" ${filtro==='SEMANA'?'selected':''}>Esta semana</option><option value="MES" data-filtro-ventas="MES" ${filtro==='MES'?'selected':''}>Este mes</option><option value="PERSONALIZADO" data-filtro-ventas="PERSONALIZADO" ${filtro==='PERSONALIZADO'?'selected':''}>Personalizado</option></select></label>
+ <label for="filtro-pago-venta" style="display:grid;gap:5px">Estado de pago
+ <select id="filtro-pago-venta" aria-label="Filtrar por estado de pago" style="width:100%;min-width:0;padding:10px;border:1px solid var(--borde,#ccc);border-radius:8px;background:var(--panel,#fff);color:inherit">
+ <option value="TODAS" ${soloSaldo?'':'selected'}>Todas</option><option value="SALDO" ${soloSaldo?'selected':''}>Con saldo pendiente (fiado)</option></select></label>
  <label for="filtro-tipo-venta" style="display:${esBarbero?'none':'grid'};gap:5px">Tipo de venta
  <select id="filtro-tipo-venta" aria-label="Filtrar por tipo de venta" style="width:100%;min-width:0;padding:10px;border:1px solid var(--borde,#ccc);border-radius:8px;background:var(--panel,#fff);color:inherit">
  <option value="TODOS" data-tipo-venta="TODOS" ${tipoFiltro==='TODOS'?'selected':''}>Todas</option><option value="PRODUCTOS" data-tipo-venta="PRODUCTOS" ${tipoFiltro==='PRODUCTOS'?'selected':''}>Productos</option><option value="SERVICIOS" data-tipo-venta="SERVICIOS" ${tipoFiltro==='SERVICIOS'?'selected':''}>Servicios</option><option value="MIXTA" data-tipo-venta="MIXTA" ${tipoFiltro==='MIXTA'?'selected':''}>Mixtas</option></select></label>
  </div>
  <div class="dia" id="rango-personalizado" style="${filtro==='PERSONALIZADO'?'':'display:none'};margin-top:10px"><label>Desde <input type="date" id="ventas-desde" value="${esc(desde)}"></label><label>Hasta <input type="date" id="ventas-hasta" value="${esc(hasta)}"></label><button class="btn" id="aplicar-rango">Aplicar</button></div>
  </section>
+ ${resumenSaldos}
  <section><h3>Citas pendientes de cobro (${pendientes.length})</h3>
  ${pendientes.length?pendientes.map(c=>`<div class="row"><span><strong>${esc(c.clientes?.nombre||'Cliente')}</strong><br><small>${esc(c.servicios?.nombre||'Servicio')} · ${esc(c.barberos?.nombre||'Sin barbero')} · ${new Date(c.inicio).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small><br><strong>${dinero(c.servicios?.precio||0)}</strong></span><button class="btn" data-cobrar-cita="${c.id}">Cobrar cita</button></div>`).join(''):'<p class="empty">No hay citas pendientes de cobro.</p>'}
- </section><section><h3>Ventas del período (${ventasFiltradas.length})</h3><label style="display:flex;align-items:center;gap:8px;margin:0 0 10px;font-weight:500"><input type="checkbox" id="ver-anuladas" ${verAnuladas?'checked':''} style="width:auto"> Mostrar ventas anuladas (historial)</label>
+ </section><section><h3>${soloSaldo?'Ventas con saldo pendiente':'Ventas del período'} (${ventasFiltradas.length})</h3><label style="display:flex;align-items:center;gap:8px;margin:0 0 10px;font-weight:500"><input type="checkbox" id="ver-anuladas" ${verAnuladas?'checked':''} style="width:auto"> Mostrar ventas anuladas (historial)</label>
  ${ventasFiltradas.length?ventasFiltradas.map(v=>{
   const items=detallesPorVenta[v.id]||[],conceptos=items.map(x=>esc(x.descripcion)+(Number(x.cantidad)!==1?' × '+x.cantidad:'')).join(' · ');
   const saldo=Number(v.saldo_pendiente)>0&&v.estado_venta!=='ANULADA';
@@ -91,6 +105,7 @@ async function ventas(){
  const vp=$('#vp'),vs=$('#vs'),vm=$('#vm');if(vp)vp.onclick=()=>nuevaVenta(null,'PRODUCTOS');if(vs)vs.onclick=()=>nuevaVenta(null,'SERVICIOS');if(vm)vm.onclick=()=>nuevaVenta(null,'MIXTA');
  const verA=$('#ver-anuladas');if(verA)verA.onchange=()=>{S.verVentasAnuladas=verA.checked;ventas()};
  const selectorTipo=$('#filtro-tipo-venta');if(selectorTipo)selectorTipo.onchange=()=>{S.filtroTipoVenta=selectorTipo.value;ventas()};
+ const selectorPago=$('#filtro-pago-venta');if(selectorPago)selectorPago.onchange=()=>{S.filtroPagoVenta=selectorPago.value;ventas()};
  const selectorPeriodo=$('#filtro-periodo');if(selectorPeriodo)selectorPeriodo.onchange=()=>{S.filtroVentas=selectorPeriodo.value;ventas()};
  const aplicar=$('#aplicar-rango');if(aplicar)aplicar.onclick=()=>{const a=$('#ventas-desde').value,b=$('#ventas-hasta').value;if(!a||!b||a>b)return toast('Selecciona un rango de fechas válido.',true);S.ventasDesde=a;S.ventasHasta=b;S.filtroVentas='PERSONALIZADO';ventas()};
  document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>detalleVenta(data.find(v=>v.id===b.dataset.id)));
@@ -394,7 +409,7 @@ async function detalleVenta(v){
  ${v.descuento>0?fila('Descuento','-'+dinero(v.descuento)):''}
  ${fila('Total',dinero(v.total_venta),'tot')}${fila('Pagado',dinero(v.total_pagado))}${fila('Saldo',dinero(v.saldo_pendiente))}
  ${p.length?'<label>Pagos</label>'+p.map(x=>fila(bonito(x.metodo_pago)+', '+hora(x.fecha_hora),dinero(x.valor_pago)+(admin&&v.estado_venta!=='ANULADA'&&x.estado_pago==='REGISTRADO'?' <button type="button" class="btn sec" data-corregir-pago="'+x.id+'" style="padding:2px 10px;margin-left:8px">Corregir</button>':''))).join(''):''}
- ${abierta?`<label for="pg">Registrar otro pago</label><div class="ln"><input id="pg" type="number" min="1" inputmode="decimal" value="${v.saldo_pendiente}"><select id="mp" aria-label="Método"><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA">Transferencia · Nequi</option></select></div><button type="button" class="btn block" id="rp">Registrar pago</button>`:''}
+ ${abierta?`<label for="pg">Registrar otro pago</label><div class="ln"><input id="pg" type="number" min="1" inputmode="decimal" value="${v.saldo_pendiente}"><select id="mp" aria-label="Método"><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA">Transferencia · Nequi</option></select></div><button type="button" class="btn block" id="rp">Registrar pago</button>`:(Number(v.saldo_pendiente)>0&&v.estado_venta!=='ANULADA'?'<p class="info"><strong>Para registrar este pago, abre la caja.</strong> Cuando esté abierta, aquí aparece el botón para cobrar.</p>':'')}
  ${v.estado_venta!=='ANULADA'?'<div class="acts" style="flex-wrap:wrap"><button type="button" class="btn" id="image">Descargar imagen</button><button type="button" class="btn sec" id="shareimage">Compartir imagen</button></div>':''}${admin&&puedeAnular&&v.estado_venta!=='ANULADA'&&v.clientes?.nombre&&Number(v.total_pagado)>0&&S.negocio?.permitir_saldos?'<button type="button" class="btn sec block" id="fiado">Dejar como fiado (revertir el pago)</button>':''}${admin&&v.estado_venta!=='ANULADA'?'<button type="button" class="btn block" id="ed">Editar venta</button>'+(puedeAnular?'<button type="button" class="btn sec block" id="an">Anular venta</button>':'<p class="info">Esta venta pertenece a una caja cerrada, a otro turno o no tiene una caja histórica verificable. No se puede anular desde la caja actual.</p>'):''}
  ${admin&&v.estado_venta==='ANULADA'?'<button type="button" class="btn sec block" id="del-anulada" style="color:#C0272D;border-color:#C0272D">Eliminar venta anulada</button>':''}
  <div class="acts"><button type="button" class="btn sec" id="cx">Cerrar</button></div></form>`;
