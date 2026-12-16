@@ -54,12 +54,13 @@ export function crearModuloCuentas(deps) {
    <dl class="ct-stats"><div><dt>Saldo inicial</dt><dd>${dinero(c.saldo_inicial||0)}</dd><small>${sin?'Sin registrar':esc(c.fecha_saldo_inicial)}</small></div><div><dt>Entradas</dt><dd class="in">${dinero(m.ingresos)}</dd></div><div><dt>Salidas</dt><dd class="out">${dinero(m.salidas)}</dd></div></dl>
    <div class="ct-actions"><button class="btn" data-mv="${c.id}">Movimientos</button><button class="btn sec" data-rt="${c.id}">Retirar dinero</button><button class="btn sec" data-conciliar="${c.id}">Conciliar saldo</button></div></article>`};
 
-  main.innerHTML=`<section class="ct"><header class="ct-head"><div><span class="ct-eyebrow">CONTROL FINANCIERO</span><h2>Cuentas</h2><p>Saldo de Efectivo oficina y Nequi, con entradas, salidas, traslados y conciliaciones.</p></div><button class="btn" id="cu-traslado">Trasladar dinero</button></header>
+  main.innerHTML=`<section class="ct"><header class="ct-head"><div><span class="ct-eyebrow">CONTROL FINANCIERO</span><h2>Cuentas</h2><p>Saldo de Efectivo oficina y Nequi, con entradas, salidas, traslados y conciliaciones.</p></div>${S.negocio?.traslados_dos_sentidos?'<div class="ct-head-btns"><button class="btn" id="cu-traslado">Efectivo → Nequi</button><button class="btn" id="cu-traslado2">Nequi → Efectivo</button></div>':'<button class="btn" id="cu-traslado">Trasladar dinero</button>'}</header>
    <div class="ct-kpis">${kpi('Total disponible',total,'')}${activas.filter(c=>c.tipo==='EFECTIVO').map(c=>kpi('En efectivo',M[c.id].saldo)).join('')}${activas.filter(c=>c.tipo!=='EFECTIVO').length?kpi('En cuentas digitales',activas.filter(c=>c.tipo!=='EFECTIVO').reduce((t,c)=>t+M[c.id].saldo,0)):''}</div>
    ${totalPendienteLegacy>0?'<div class="info"><strong>Nequi pendiente de conciliación histórica</strong><p>Hay '+pendientesLegacy.length+' egreso(s) antiguo(s), por '+dinero(totalPendienteLegacy)+', sin cuenta de origen. No se reasignan ni se descuentan de Nequi. '+(nequiBloqueada?'Los egresos desde Nequi están bloqueados hasta que confirmes el saldo real.':'El saldo operativo se calcula desde la última conciliación verificada.')+'</p></div>':''}
    <div class="ct-grid">${lista.length?lista.map(tarjeta).join(''):'<p class="empty">Aún no hay cuentas.</p>'}</div>
    <p class="ct-note">Los pagos digitales se registran en Nequi. El efectivo del cajón vuelve a Efectivo oficina al cerrar el turno, descontando la base de apertura. Los egresos históricos sin fuente se conservan pendientes.</p></section>`;
   $('#cu-traslado').onclick=()=>formTraslado(lista.filter(x=>x.estado==='ACTIVO'));
+  const t2=$('#cu-traslado2');if(t2)t2.onclick=()=>formTraslado(lista.filter(x=>x.estado==='ACTIVO'),{inverso:true,saldos:Object.fromEntries(lista.map(c=>[c.id,M[c.id].saldo])),bloqueada:nequiBloqueada});
   const por=id=>lista.find(c=>c.id===id);
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>detalle(por(b.dataset.mv)));
   document.querySelectorAll('[data-conciliar]').forEach(b=>b.onclick=()=>formConciliar(por(b.dataset.conciliar)));
@@ -115,16 +116,19 @@ export function crearModuloCuentas(deps) {
    if(error){guardando=false;if(b)b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Saldo conciliado. Desde ahora se calcularán los movimientos nuevos sobre el saldo verificado.');cuentas();
   };
  }
- function formTraslado(cuentas){
-  const origenCuenta=cuentas.find(c=>c.tipo==='EFECTIVO'),nequi=cuentas.find(c=>c.tipo==='NEQUI');
-  if(!origenCuenta||!nequi)return toast('Para trasladar dinero necesitas Efectivo oficina y Nequi activos.',true);
-  dlg.innerHTML='<form id="df"><h2>Trasladar dinero a Nequi</h2><p class="mute">Todos los traslados se reciben en Nequi. El movimiento sale de Efectivo oficina y no se registra como gasto.</p><label>Cuenta de origen<input value="'+esc(origenCuenta.nombre)+'" disabled></label><label>Cuenta de destino<input value="'+esc(nequi.nombre)+'" disabled></label><label>Valor<input id="tr-v" type="number" min="1" step="1" required></label><label>Motivo<input id="tr-m" maxlength="180" required></label><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Confirmar traslado a Nequi</button></div></form>';
+ function formTraslado(cuentas,op={}){
+  const efectivo=cuentas.find(c=>c.tipo==='EFECTIVO'),nequi=cuentas.find(c=>c.tipo==='NEQUI'),inv=!!op.inverso;
+  if(!efectivo||!nequi)return toast('Para trasladar dinero necesitas Efectivo oficina y Nequi activos.',true);
+  if(inv&&op.bloqueada)return toast('Nequi está bloqueada para egresos hasta conciliar el saldo real.',true);
+  const origenCuenta=inv?nequi:efectivo,destinoCuenta=inv?efectivo:nequi,nombreDestino=inv?'Efectivo':'Nequi',saldoOrigen=op.saldos?op.saldos[origenCuenta.id]:null;
+  dlg.innerHTML='<form id="df"><h2>'+(inv?'Pasar dinero de Nequi a Efectivo':'Trasladar dinero a Nequi')+'</h2><p class="mute">'+(inv?'El dinero sale de Nequi y entra a Efectivo oficina. No se registra como gasto ni como ingreso.':'Todos los traslados se reciben en Nequi. El movimiento sale de Efectivo oficina y no se registra como gasto.')+'</p>'+(saldoOrigen!==null&&saldoOrigen!==undefined?'<p class="mute">Saldo disponible en '+esc(origenCuenta.nombre)+': <strong>'+dinero(saldoOrigen)+'</strong></p>':'')+'<label>Cuenta de origen<input value="'+esc(origenCuenta.nombre)+'" disabled></label><label>Cuenta de destino<input value="'+esc(destinoCuenta.nombre)+'" disabled></label><label>Valor<input id="tr-v" type="number" min="1" step="1" inputmode="decimal" required></label><label>Motivo<input id="tr-m" maxlength="180" required></label><div class="actions"><button type="button" class="btn sec" id="cx">Cancelar</button><button class="btn">Confirmar traslado a '+nombreDestino+'</button></div></form>';
   dlg.showModal();$('#cx').onclick=()=>dlg.close();let guardando=false;
   $('#df').onsubmit=async e=>{e.preventDefault();if(guardando)return;const valor=Number($('#tr-v').value),motivo=$('#tr-m').value.trim();
    if(!(valor>0)||motivo.length<3)return toast('Revisa el valor y el motivo del traslado.',true);
+   if(saldoOrigen!==null&&saldoOrigen!==undefined&&valor>saldoOrigen)return toast('No puedes trasladar más del saldo de '+origenCuenta.nombre+' ('+dinero(saldoOrigen)+').',true);
    guardando=true;const b=e.target.querySelector('button[type="submit"],button:not([type])');if(b)b.disabled=true;
-   const{error}=await sb.rpc('trasladar_dinero_cuenta',{p_cuenta_origen:origenCuenta.id,p_cuenta_destino:nequi.id,p_valor:valor,p_motivo:motivo});
-   if(error){guardando=false;if(b)b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Traslado registrado en Nequi');cuentas();
+   const{error}=await sb.rpc('trasladar_dinero_cuenta',{p_cuenta_origen:origenCuenta.id,p_cuenta_destino:destinoCuenta.id,p_valor:valor,p_motivo:motivo});
+   if(error){guardando=false;if(b)b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Traslado registrado en '+nombreDestino);cuentas();
   };
  }
  function formRetiro(c,saldo){

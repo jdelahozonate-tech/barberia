@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v80/);
+  assert.match(sw, /barberia-v81/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v80/);
+  assert.match(sw, /barberia-v81/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v80/);
+  assert.match(sw, /barberia-v81/);
 });
 
 
@@ -1030,7 +1030,7 @@ test('libro financiero: cada egreso identifica su cuenta y los traslados no son 
   assert.match(fuentes, /registrar_abono_liquidacion_barbero_fuente/);
   assert.match(cuentas, /trasladar_dinero_cuenta/);
   assert.match(cuentas, /Trasladar dinero a Nequi/);
-  assert.match(cuentas, /p_cuenta_destino:nequi\.id/);
+  assert.match(cuentas, /p_cuenta_destino:destinoCuenta\.id/);
   assert.doesNotMatch(cuentas.slice(cuentas.indexOf('function formTraslado('), cuentas.indexOf('function formRetiro(')), /id="tr-d"/);
   assert.match(sql, /v_origen\.tipo<>'EFECTIVO' OR v_destino\.tipo<>'NEQUI'/);
   assert.match(sql, /Los traslados solo pueden salir de Efectivo oficina y entrar a Nequi/);
@@ -1416,5 +1416,16 @@ test('el enlace por barbero y la confirmación del barbero solo funcionan en neg
     assert.match(readFileSync(resolve(root, f), 'utf8'), /enlace_barbero_activo/, f + ' respeta el interruptor por negocio');
   const m = readFileSync(resolve(root, 'supabase/migrations/20261214230000_enlace_barbero_solo_destino.sql'), 'utf8');
   assert.match(m, /enlace_barbero_activo boolean not null default false/, 'apagado por defecto');
+  assert.match(m, /fe12118c-488b-4246-bf5c-e28070f71a77/, 'encendido solo para Destino');
+});
+
+test('traslados Efectivo↔Nequi en los dos sentidos solo en negocios con el interruptor', () => {
+  const c = readFileSync(resolve(root, 'src/modules/cuentas.js'), 'utf8');
+  assert.match(c, /traslados_dos_sentidos/, 'el botón doble depende del interruptor del negocio');
+  assert.match(c, /Nequi → Efectivo/); assert.match(c, /Efectivo → Nequi/);
+  assert.match(c, /cu-traslado">Trasladar dinero</, 'Dhbarber conserva su botón único');
+  assert.match(c, /Pasar dinero de Nequi a Efectivo/);
+  const m = readFileSync(resolve(root, 'supabase/migrations/20261215210000_traslados_nequi_a_efectivo_destino.sql'), 'utf8');
+  assert.match(m, /traslados_dos_sentidos boolean not null default false/, 'apagado por defecto');
   assert.match(m, /fe12118c-488b-4246-bf5c-e28070f71a77/, 'encendido solo para Destino');
 });
