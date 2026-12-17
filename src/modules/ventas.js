@@ -150,7 +150,7 @@ async function nuevaVenta(pre,tipo='MIXTA'){
  const pl=()=>`<div class="ln"><select aria-label="Método de pago"><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA">Transferencia · Nequi</option></select><input type="number" min="0" inputmode="decimal" aria-label="Valor recibido"><select class="cu" hidden style="grid-column:1/-1" aria-label="Cuenta donde entró el pago"><option value="">Elige la cuenta donde entró</option>${cu.map(x=>`<option value="${x.id}">${esc(x.nombre)}${x.detalle?' ('+esc(x.detalle)+')':''}</option>`).join('')}</select></div>`;
  dlg.innerHTML=`<form id="df"><h2>${pre?.cita_id?'Cobrar cita':tipo==='PRODUCTOS'?'Venta de productos':tipo==='SERVICIOS'?'Venta de servicios':'Nueva venta'}</h2>
  <label for="v1">Cliente</label><select id="v1" name="cliente_id"><option value="">Cliente de paso (sin registro)</option>${op(cl)}</select>${esBarbero?'<small class="mute">Si el cliente no está registrado, déjalo como cliente de paso.</small>':''}
- ${esBarbero?'<input type="hidden" id="v2" name="barbero_id" value="'+esc(S.perfil.barbero_id||'')+'">':'<label for="v2">Barbero</label><select id="v2" name="barbero_id"><option value="">Sin barbero</option>'+op(ba)+'</select>'}
+ ${esBarbero?'<input type="hidden" id="v2" name="barbero_id" value="'+esc(S.perfil.barbero_id||'')+'">':'<label for="v2">Barbero'+(S.negocio?.barbero_obligatorio_servicios&&tipo!=='PRODUCTOS'?' *':'')+'</label><select id="v2" name="barbero_id"><option value="">'+(S.negocio?.barbero_obligatorio_servicios&&tipo!=='PRODUCTOS'?'Selecciona el barbero':'Sin barbero')+'</option>'+op(ba)+'</select>'}
  <label>${esBarbero?'Servicio':'Servicios y productos'}</label><div id="lns">${lin()}</div><button type="button" class="link" id="ad">Agregar otro ítem</button>
  ${esBarbero||tipo==='SERVICIOS'?'':'<details id="sinv" style="margin:8px 0"'+(items.length?'':' open')+'><summary>＋ Vender un producto sin inventario</summary><small class="mute">Para productos que aún no están cargados en el inventario. No descuenta existencias.</small><label for="sn">Producto</label><input id="sn" maxlength="80" placeholder="Ej. Cera, shampoo" autocomplete="off"><label for="sv">Valor de venta ($)</label><input id="sv" type="number" min="1" step="1" inputmode="numeric"><label for="sc">Lo que te costó ($) <span class="mute">(opcional)</span></label><input id="sc" type="number" min="0" step="1" inputmode="numeric"><small class="mute">Si no pones el costo, la ganancia de este producto se cuenta completa.</small><button type="button" class="btn sec" id="sa" style="margin-top:8px">Agregar a la venta</button></details>'}
  <label for="v3">Descuento</label><input id="v3" name="descuento" type="number" min="0" value="0" inputmode="decimal">
@@ -198,6 +198,7 @@ async function nuevaVenta(pre,tipo='MIXTA'){
   if(!c.L.length||c.L.some(l=>!l.i||!Number.isFinite(l.q)||l.q<=0||!Number.isFinite(l.i.p)||l.i.p<0)||!Number.isFinite(c.t)||!Number.isFinite(c.ds)||valoresPago.some(x=>!Number.isFinite(x)||x<0)||!Number.isFinite(pago)){guardando=false;if(boton)boton.disabled=false;return toast('Revisa las cantidades, precios y valores de pago. Deben ser números válidos y no negativos.',true)}
   if(c.ds<0||c.ds>c.L.reduce((s,l)=>s+l.i.p*l.q,0)){guardando=false;if(boton)boton.disabled=false;return toast('El descuento debe estar entre cero y el subtotal.',true)}
   if(pago>c.t){guardando=false;if(boton)boton.disabled=false;return toast('El pago no puede superar el total.',true)}
+  if(S.negocio?.barbero_obligatorio_servicios&&!f.barbero_id&&c.L.some(l=>l.i?.k?.[0]==='s')){guardando=false;if(boton)boton.disabled=false;$('#v2')?.focus();return toast('Selecciona el barbero que prestó el servicio. Es obligatorio.',true)}
   const cobroPendienteBarbero=esBarbero&&tipo==='SERVICIOS'&&PG.length===0;
   if(pago<c.t&&!cobroPendienteBarbero&&(!S.negocio.permitir_saldos||!$('#vfiado')?.checked)){guardando=false;if(boton)boton.disabled=false;return toast(S.negocio.permitir_saldos?'Para dejar saldo pendiente, activa la opción de fiado.':'Esta barbería no permite saldos pendientes. Recibe el pago completo.',true)}
   if(pago<c.t&&!f.cliente_id&&!cobroPendienteBarbero){guardando=false;if(boton)boton.disabled=false;return toast(esBarbero?'Selecciona el cliente al que se le asignará el cobro.':'Para registrar una venta fiada debes seleccionar el cliente responsable de la deuda.',true)}
@@ -257,7 +258,7 @@ async function editarVenta(v, actuales){
  };
  dlg.innerHTML='<form id="df"><h2>Editar venta</h2>'+
   '<label for="ev1">Cliente</label><select id="ev1"><option value="">Cliente de paso</option>'+op(cl,v.cliente_id)+'</select>'+
-  '<label for="ev2">Barbero</label><select id="ev2"><option value="">Sin barbero</option>'+op(ba,v.barbero_id)+'</select>'+
+  '<label for="ev2">Barbero'+(S.negocio?.barbero_obligatorio_servicios?' *':'')+'</label><select id="ev2"><option value="">'+(S.negocio?.barbero_obligatorio_servicios?'Selecciona el barbero':'Sin barbero')+'</option>'+op(ba,v.barbero_id)+'</select>'+
   '<label>Servicios y productos</label><div id="evln">'+(actuales||[]).map(lin).join('')+'</div>'+
   '<button type="button" class="link" id="evadd">Agregar otro ítem</button>'+
   '<label for="evds">Descuento</label><input id="evds" type="number" min="0" step="0.01" value="'+Number(v.descuento||0)+'">'+
@@ -281,6 +282,7 @@ async function editarVenta(v, actuales){
   if(!c.L.length||c.L.some(x=>!x.i||!Number.isFinite(x.q)||x.q<=0||!Number.isFinite(x.p)||x.p<0)||!Number.isFinite(c.br)||!Number.isFinite(c.ds)||c.ds<0||c.ds>c.br){
    return toast('Revisa los ítems, cantidades, precios y descuento. Todos deben ser válidos y no negativos.',true);
   }
+  if(S.negocio?.barbero_obligatorio_servicios&&!$('#ev2').value&&c.L.some(x=>x.i.k.startsWith('s:')))return toast('Selecciona el barbero que prestó el servicio. Es obligatorio.',true);
   if(c.total<Number(v.total_pagado||0))return toast('El nuevo total no puede ser inferior a los pagos ya recibidos.',true);
   const detalles=c.L.map(x=>({tipo_item:x.i.k.startsWith('s:')?'SERVICIO':'PRODUCTO',servicio_id:x.i.k.startsWith('s:')?x.i.k.slice(2):null,producto_id:x.i.k.startsWith('p:')?x.i.k.slice(2):null,cantidad:x.q,precio_unitario:x.p}));
   guardando=true;if(b)b.disabled=true;
