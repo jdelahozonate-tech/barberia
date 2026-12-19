@@ -1,4 +1,4 @@
-// Algunos negocios llaman distinto a su cuenta digital (p. ej. Destino Barber usa "Volt" en vez de Nequi).
+// Algunos negocios llaman distinto a su cuenta digital (p. ej. Destino Barber usa "Bolt" en vez de Nequi).
 // El tipo interno sigue siendo NEQUI; solo cambia el texto que ve la persona. Sin efecto si el nombre es "Nequi".
 let obs = null;
 const reemplazar = (raiz, nombre) => {
