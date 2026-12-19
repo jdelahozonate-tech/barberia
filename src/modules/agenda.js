@@ -1,3 +1,4 @@
+import { coincideInicio } from '../lib/buscar-cliente.js';
 // Módulo de agenda, creación y gestión de citas.
 export function crearModuloAgenda(deps) {
  const { $, app, dlg, sb, S, esc, hora, bonito, fecha, traducir, toast, mio, ir } = deps;
@@ -117,7 +118,7 @@ async function nuevaCita(){
  dlg.showModal();$('#cx').onclick=()=>dlg.close();
  const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
  $('#a1q').oninput=e=>{const q=norm(e.target.value),dig=q.replace(/\D/g,''),sel=$('#a1').value;
-  const r=q?cl.filter(c=>norm(c.nombre).includes(q)||(dig&&String(c.telefono||'').replace(/\D/g,'').includes(dig))):cl;
+  const r=q?cl.filter(c=>(S.negocio?.busqueda_cliente_inicial?coincideInicio(c.nombre,q):norm(c.nombre).includes(q))||(dig&&String(c.telefono||'').replace(/\D/g,'').includes(dig))):cl;
   $('#a1').innerHTML=r.length?op(r):'<option value="">Sin resultados</option>';
   if(r.some(c=>c.id===sel))$('#a1').value=sel;
   $('#a1n').textContent=r.length+' cliente'+(r.length===1?'':'s')+(q?' encontrado'+(r.length===1?'':'s'):'')};
