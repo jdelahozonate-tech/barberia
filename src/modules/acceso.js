@@ -1,4 +1,5 @@
 // Módulo de autenticación, onboarding y carga del contexto del negocio.
+import { aplicarNombreCuenta } from '../lib/nombre-cuenta.js';
 export function crearModuloAcceso(deps) {
  const { $, app, sb, S, esc, traducir, toast, waNum, shell } = deps;
 function pantallaAuth(modo='login',msg=''){
@@ -48,7 +49,7 @@ async function cargar(){
  S.sus=su;
  if(!su||su.dias<0||su.estado!=='ACTIVA'||!p.negocios)return bloqueada(su);
  const fotoPerfil=p.foto_url||p.avatar_url||barberoFoto?.foto_url||null;
- S.perfil={...p,foto_url:fotoPerfil};S.negocio=p.negocios;shell();
+ S.perfil={...p,foto_url:fotoPerfil};S.negocio=p.negocios;aplicarNombreCuenta(S.negocio);shell();
 }
 
 /* ---------- Plan y suscripción ---------- */

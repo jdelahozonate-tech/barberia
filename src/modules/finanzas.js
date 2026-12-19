@@ -15,7 +15,7 @@ async function caja(){
    </section>
    ${u?`<p class="cash-last">Último cierre: ${new Date(u.fecha_cierre).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})} · contado ${dinero(u.efectivo_contado??0)}${Number(u.diferencia||0)?' · diferencia '+dinero(u.diferencia):' · cuadrado'}</p>`:''}
    ${u&&S.perfil.rol==='ADMINISTRADOR'?'<section class="cash-open-panel"><div class="cash-open-copy"><span class="cash-panel-icon">↺</span><div><h3>Corregir la última caja</h3><p>Si te equivocaste en un pago o en el conteo, reabre la caja, corrige y vuelve a cerrarla. Queda registrado quién la reabrió y por qué.</p></div></div><button class="btn sec" id="cash-reabrir">Reabrir última caja</button></section>':''}</section>`;
-  $('#cash-hist').onclick=historialVista;$('#gs-closed').onclick=()=>gasto();
+  $('#cash-hist').onclick=historialVista;$('#gs-closed').onclick=()=>gasto();botonGastos($('#gs-closed'));
   const rb=$('#cash-reabrir');if(rb)rb.onclick=()=>{
    dlg.innerHTML=`<form id="rb-form"><h2>Reabrir la última caja</h2><p class="mute">Se anula el cierre anterior (contado ${dinero(u.efectivo_contado??0)}) y la caja vuelve a quedar abierta para corregirla. Al cerrarla de nuevo, el efectivo entra a la oficina con el nuevo conteo.</p><label for="rb-motivo">Motivo</label><input id="rb-motivo" maxlength="180" required placeholder="Ej.: Se pagó una liquidación desde la fuente equivocada"><div class="acts"><button type="button" class="btn sec" id="rb-x">Cancelar</button><button class="btn" id="rb-ok">Reabrir caja</button></div></form>`;
    if(!dlg.open)dlg.showModal();$('#rb-x').onclick=()=>dlg.close();
@@ -114,7 +114,7 @@ async function caja(){
  </section>`;
  $('#cash-hist').onclick=historialVista;
  saldoDigital().then(v=>{const e=$('#cash-saldo-digital');if(e)e.textContent=v===null?'—':dinero(v)});
- $('#gs').onclick=()=>gasto(cj);
+ $('#gs').onclick=()=>gasto(cj);botonGastos($('#gs'));
  const filtrar=()=>{const filtro=$('#cash-filter').value,lista=movimientos.filter(m=>filtro==='todos'||m.tipo===filtro);$('#cash-movement-list').innerHTML=htmlMovimientos(lista);$('#cash-movement-count').textContent=lista.length+' movimientos'};
  $('#cash-filter').onchange=filtrar;
  $('#cash-vfilter').onchange=e=>{const t=e.target.value;$('#cash-venta-list').innerHTML=htmlVentas(dv.filter(x=>t==='todos'||x.tipo_item===t))};
@@ -202,6 +202,61 @@ async function historialCaja(){
   form.elements.desde.value=fechaISO(desde);form.elements.hasta.value=fechaISO(ahora);consultar();
  });
  await consultar();
+}
+// Editar / anular gastos (solo negocios con gastos_editables, p. ej. Destino Barber).
+function botonGastos(ref){
+ if(!ref||!S.negocio?.gastos_editables||!['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol))return;
+ const b=document.createElement('button');b.type='button';b.className='btn sec';b.id='gs-gestion';b.textContent='Editar o anular gastos';
+ ref.before(b);b.onclick=gestionGastos;
+}
+async function gestionGastos(){
+ const nid=S.perfil.negocio_id,desde=new Date(Date.now()-30*864e5).toISOString();
+ const[rg,rc]=await Promise.all([
+  sb.from('gastos').select('id,fecha_hora,categoria_gasto,descripcion,valor,metodo_pago,proveedor,caja_id,cuenta_id').eq('negocio_id',nid).eq('estado_gasto','REGISTRADO').gte('fecha_hora',desde).order('fecha_hora',{ascending:false}).limit(200),
+  sb.from('cajas').select('id').eq('negocio_id',nid).eq('estado_caja','ABIERTA').maybeSingle()
+ ]);
+ if(rg.error)return toast('No fue posible cargar los gastos: '+traducir(rg.error.message),true);
+ const ids=(rg.data||[]).map(g=>g.id),rl=ids.length?await sb.from('movimientos_liquidacion_barbero').select('gasto_id').eq('negocio_id',nid).in('gasto_id',ids):{data:[]},deLiquidacion=new Set((rl.data||[]).map(x=>x.gasto_id));
+ const lista=(rg.data||[]).filter(g=>!deLiquidacion.has(g.id)),abierta=rc.data?.id||null;
+ const editable=g=>!g.caja_id||g.caja_id===abierta;
+ const fecha=d=>new Date(d).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+ const fila=g=>'<div class="row" style="align-items:center"><span><strong>'+esc(g.descripcion||bonito(g.categoria_gasto))+'</strong><br><small>'+esc(bonito(g.categoria_gasto))+' · '+fecha(g.fecha_hora)+(g.proveedor?' · '+esc(g.proveedor):'')+'</small></span><span style="text-align:right"><strong>'+dinero(g.valor)+'</strong><br>'+(editable(g)?'<button type="button" class="btn sec" data-ge="'+g.id+'" style="padding:2px 10px">Editar</button> <button type="button" class="btn sec" data-ga="'+g.id+'" style="padding:2px 10px">Anular</button>':'<small class="mute">Turno cerrado</small>')+'</span></div>';
+ dlg.innerHTML='<div><h2>Editar o anular gastos</h2><p class="mute">Gastos de los últimos 30 días. Un gasto anulado deja de descontar y queda en el historial. Los gastos de un turno ya cerrado y los pagos de comisiones no aparecen aquí o no se pueden cambiar.</p><div style="max-height:60vh;overflow:auto">'+(lista.length?lista.map(fila).join(''):'<p class="mute">No hay gastos en los últimos 30 días.</p>')+'</div><div class="acts"><button type="button" class="btn sec" id="gx">Cerrar</button></div></div>';
+ dlg.showModal();$('#gx').onclick=()=>dlg.close();
+ dlg.querySelectorAll('[data-ge]').forEach(b=>b.onclick=()=>editarGasto(lista.find(x=>x.id===b.dataset.ge)));
+ dlg.querySelectorAll('[data-ga]').forEach(b=>b.onclick=()=>anularGasto(lista.find(x=>x.id===b.dataset.ga)));
+}
+function editarGasto(g){
+ if(!g)return;
+ dlg.innerHTML='<form id="df"><h2>Editar gasto</h2><label for="eg1">Categoría</label><select id="eg1" name="categoria_gasto">'+['OPERATIVO','INSUMOS','PRODUCTOS','COMISIONES','SERVICIOS_PUBLICOS','ARRIENDO','NOMINA','DEVOLUCION_VENTA','OTRO'].map(o=>'<option value="'+o+'"'+(o===g.categoria_gasto?' selected':'')+'>'+bonito(o)+'</option>').join('')+'</select>'+
+  '<label for="eg2">Descripción</label><input id="eg2" name="descripcion" required value="'+esc(g.descripcion||'')+'"><label for="eg3">Valor</label><input id="eg3" name="valor" type="number" min="1" inputmode="decimal" required value="'+Number(g.valor)+'"><label for="eg5">Proveedor</label><input id="eg5" name="proveedor" value="'+esc(g.proveedor||'')+'">'+
+  '<p class="mute">La fuente del dinero no se cambia al editar. Si el gasto salió de la cuenta equivocada, anúlalo y regístralo de nuevo.</p><div class="acts"><button type="button" class="btn sec" id="cx">Volver</button><button class="btn">Guardar cambios</button></div></form>';
+ $('#cx').onclick=gestionGastos;
+ let guardando=false;
+ $('#df').onsubmit=async e=>{
+  e.preventDefault();if(guardando)return;
+  const f=Object.fromEntries(new FormData(e.target)),valor=Number(f.valor);
+  if(!Number.isFinite(valor)||valor<=0)return toast('El valor del gasto debe ser mayor que cero.',true);
+  if(!String(f.descripcion||'').trim())return toast('Escribe la descripción del gasto.',true);
+  guardando=true;const b=e.target.querySelector('button:not([type])');if(b)b.disabled=true;
+  const{data,error}=await sb.from('gastos').update({categoria_gasto:f.categoria_gasto,descripcion:f.descripcion.trim(),valor,proveedor:f.proveedor||null}).eq('id',g.id).eq('negocio_id',S.perfil.negocio_id).eq('estado_gasto','REGISTRADO').select('id');
+  if(error||!data?.length){guardando=false;if(b)b.disabled=false;return toast(error?traducir(error.message):'No se pudo guardar: el gasto ya no está disponible.',true)}
+  toast('Gasto actualizado');gestionGastos();
+ };
+}
+function anularGasto(g){
+ if(!g)return;
+ dlg.innerHTML='<form id="df"><h2>Anular gasto</h2><p><strong>'+esc(g.descripcion||bonito(g.categoria_gasto))+'</strong> · '+dinero(g.valor)+'</p><p class="mute">El dinero vuelve a la caja o cuenta de donde salió. El gasto queda en el historial como anulado.</p><label for="ag1">Motivo</label><input id="ag1" required maxlength="200" placeholder="Ej. Me equivoqué en el valor"><div class="acts"><button type="button" class="btn sec" id="cx">Volver</button><button class="btn">Anular gasto</button></div></form>';
+ $('#cx').onclick=gestionGastos;
+ let guardando=false;
+ $('#df').onsubmit=async e=>{
+  e.preventDefault();if(guardando)return;
+  const motivo=$('#ag1').value.trim();if(motivo.length<3)return toast('Escribe el motivo de la anulación.',true);
+  guardando=true;const b=e.target.querySelector('button:not([type])');if(b)b.disabled=true;
+  const{data,error}=await sb.from('gastos').update({estado_gasto:'ANULADO',anulado_por:S.perfil.id,anulado_en:new Date().toISOString(),motivo_anulacion:motivo}).eq('id',g.id).eq('negocio_id',S.perfil.negocio_id).eq('estado_gasto','REGISTRADO').select('id');
+  if(error||!data?.length){guardando=false;if(b)b.disabled=false;return toast(error?traducir(error.message):'No se pudo anular: el gasto ya no está disponible.',true)}
+  toast('Gasto anulado');gestionGastos();
+ };
 }
 async function gasto(){
  const nid=S.perfil.negocio_id;
