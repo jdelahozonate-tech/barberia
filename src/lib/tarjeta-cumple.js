@@ -61,13 +61,17 @@ export async function compartirTarjetaCumple({ nombre, telefono, fotoUrl, logoUr
   const canvas = await dibujarTarjetaCumple({ nombre, fotoUrl, logoUrl, negocio, regalo, tema });
   const blob = await new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error('El navegador no pudo crear la imagen.')), 'image/jpeg', 0.92));
   const archivo = new File([blob], 'Cumpleanos-' + String(nombre).replace(/\s+/g, '-') + '.jpg', { type: 'image/jpeg' });
-  if (navigator.canShare?.({ files: [archivo] })) {
+  // En el computador de Destino el panel "Compartir" de Windows no sirve (sin contactos ni WhatsApp): se descarga la imagen y se abre WhatsApp Web.
+  const escritorio = tema === 'destino' && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  if (!escritorio && navigator.canShare?.({ files: [archivo] })) {
     try { await navigator.share({ files: [archivo], text: mensaje }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
   const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = archivo.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   const tel = String(telefono || '').replace(/\D/g, ''), num = tel.length === 10 ? '57' + tel : tel;
-  if (num.length >= 7) window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(mensaje), '_blank', 'noopener');
-  toast?.('Tarjeta guardada. Adjúntala en el chat de WhatsApp.');
+  let abierta = null;
+  if (num.length >= 7) abierta = window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(mensaje), '_blank');
+  if (abierta) abierta.opener = null;
+  toast?.(abierta === null && num.length >= 7 ? 'Tarjeta descargada. El navegador bloqueó WhatsApp: permite las ventanas emergentes o abre el chat a mano y adjunta la imagen.' : 'Tarjeta descargada en Descargas. Adjúntala en el chat de WhatsApp.');
 }
 
 // Tarjeta con la identidad de Destino Barber: negro, plata y blanco, tipografía de barbería clásica.
