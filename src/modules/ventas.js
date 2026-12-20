@@ -77,7 +77,7 @@ async function ventas(){
   const grupos=[...porCliente.values()].sort((a,b)=>b.total-a.total),granTotal=grupos.reduce((t,g)=>t+g.total,0);
   resumenSaldos=`<section class="card"><h3>Por cobrar: ${dinero(granTotal)}</h3><p class="mute">${grupos.length} cliente${grupos.length===1?'':'s'} con saldo pendiente. Toca una venta de la lista para registrar el pago.</p>${grupos.map(g=>`<div class="row" style="cursor:default"><span><strong>${esc(g.nombre)}</strong><br><small>${g.n} venta${g.n===1?'':'s'}${g.telefono?' · '+esc(g.telefono):''}</small></span><strong>${dinero(g.total)}</strong></div>`).join('')}</section>`;
  }
- $('#main').innerHTML=`<div class="head"><h2>${esBarbero?'Cobros de servicios':'Ventas'}</h2><span style="display:flex;gap:8px;flex-wrap:wrap">${esBarbero?'':'<button class="btn '+(soloSaldo?'':'sec')+'" id="btn-deben" aria-pressed="'+(soloSaldo?'true':'false')+'">'+(soloSaldo?'✓ Mostrando los que deben':'💸 Los que deben')+'</button>'}<button class="btn" id="nv">${esBarbero?'Registrar servicio':'Nueva venta'}</button></span></div>
+ $('#main').innerHTML=`<div class="head"><h2>${esBarbero?'Cobros de servicios':'Ventas'}</h2><span style="display:flex;gap:8px;flex-wrap:wrap">${esBarbero?'':'<button class="btn '+(soloSaldo?'':'sec')+'" id="btn-deben" aria-pressed="'+(soloSaldo?'true':'false')+'">'+(soloSaldo?'✓ Mostrando créditos':'💸 Créditos')+'</button>'}<button class="btn" id="nv">${esBarbero?'Registrar servicio':'Nueva venta'}</button></span></div>
  ${esBarbero?'':'<div class="product-tabs"><button class="btn sec" id="vp">Venta de productos</button><button class="btn sec" id="vs">Venta de servicios</button><button class="btn sec" id="vm">Venta mixta</button></div>'}
  <section><h3>Filtros</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end;max-width:680px">
  <label for="filtro-periodo" style="display:grid;gap:5px">Período
@@ -104,7 +104,7 @@ async function ventas(){
  }).join(''):'<p class="empty">No hay ventas en el período seleccionado.</p>'}</section>`;
  $('#nv').onclick=()=>nuevaVenta(null,esBarbero?'SERVICIOS':'MIXTA');
  const bd=$('#btn-deben');if(bd){bd.onclick=()=>{S.filtroPagoVenta=soloSaldo?'TODAS':'SALDO';ventas()};
-  if(!soloSaldo)setTimeout(()=>{try{sb.from('ventas').select('saldo_pendiente,cliente_id').eq('negocio_id',S.perfil.negocio_id).gt('saldo_pendiente',0).neq('estado_venta','ANULADA').limit(2000).then(({data:d})=>{const x=$('#btn-deben');if(!x||!d||!d.length)return;const t=d.reduce((m,v)=>m+Number(v.saldo_pendiente||0),0);x.textContent='💸 Los que deben ('+new Set(d.map(v=>v.cliente_id||v.id)).size+') · '+dinero(t)})}catch{}},0)}
+  if(!soloSaldo)setTimeout(()=>{try{sb.from('ventas').select('saldo_pendiente,cliente_id').eq('negocio_id',S.perfil.negocio_id).gt('saldo_pendiente',0).neq('estado_venta','ANULADA').limit(2000).then(({data:d})=>{const x=$('#btn-deben');if(!x||!d||!d.length)return;const t=d.reduce((m,v)=>m+Number(v.saldo_pendiente||0),0);x.textContent='💸 Créditos ('+new Set(d.map(v=>v.cliente_id||v.id)).size+') · '+dinero(t)})}catch{}},0)}
  const vp=$('#vp'),vs=$('#vs'),vm=$('#vm');if(vp)vp.onclick=()=>nuevaVenta(null,'PRODUCTOS');if(vs)vs.onclick=()=>nuevaVenta(null,'SERVICIOS');if(vm)vm.onclick=()=>nuevaVenta(null,'MIXTA');
  const verA=$('#ver-anuladas');if(verA)verA.onchange=()=>{S.verVentasAnuladas=verA.checked;ventas()};
  const selectorTipo=$('#filtro-tipo-venta');if(selectorTipo)selectorTipo.onchange=()=>{S.filtroTipoVenta=selectorTipo.value;ventas()};
