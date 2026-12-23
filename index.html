@@ -899,7 +899,7 @@ sb.auth.onAuthStateChange((ev,ses)=>{
  session?cargar():pantallaAuth()})();
 if('serviceWorker' in navigator){
  const habiaControlador=!!navigator.serviceWorker.controller;
- navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js').then(r=>{const buscar=()=>r.update().catch(()=>{});buscar();setInterval(buscar,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)buscar()});window.addEventListener('focus',buscar);window.addEventListener('online',buscar)}).catch(()=>{});
  // Cuando se instala una versión nueva, avisa (no recarga sola para no perder una venta a medias).
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!habiaControlador||document.getElementById('aviso-version'))return;
