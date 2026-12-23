@@ -31,6 +31,8 @@ async function caja(){
   sb.from('gastos').select('*').eq('negocio_id',nid).eq('caja_id',cj.id).eq('estado_gasto','REGISTRADO').order('fecha_hora',{ascending:false}),
   sb.from('pagos_compras_inventario').select('valor_pago,metodo_pago,fecha_pago,compra_id').eq('negocio_id',nid).eq('caja_id',cj.id).order('fecha_pago',{ascending:false})
  ]);
+ // Gastos pagados desde una cuenta (transferencia): no salen del efectivo de la caja, se listan solo para consultarlos y no suman a sus totales.
+ const rge=await sb.from('gastos').select('fecha_hora,categoria_gasto,descripcion,valor,metodo_pago,proveedor,cuentas(nombre)').eq('negocio_id',nid).is('caja_id',null).neq('metodo_pago','EFECTIVO').eq('estado_gasto','REGISTRADO').gte('fecha_hora',cj.fecha_apertura).order('fecha_hora',{ascending:false});
  if(rp.error)return toast('No fue posible cargar los ingresos de caja: '+rp.error.message,true);
  if(rg.error)return toast('No fue posible cargar los gastos de caja: '+rg.error.message,true);
  if(rc.error)return toast('No fue posible consultar los pagos de compras: '+rc.error.message,true);
@@ -49,6 +51,7 @@ async function caja(){
  const movimientos=[
   ...ingresos.map(p=>({tipo:'ingreso',fecha:p.fecha_hora,metodo:p.metodo_pago,valor:Number(p.valor_pago),titulo:p.ventas?.clientes?.nombre||'Cliente de paso',detalle:'Venta · '+bonito(p.metodo_pago),cuenta:p.cuentas?.nombre||''})),
   ...gs.map(g=>({tipo:'gasto',fecha:g.fecha_hora,metodo:g.metodo_pago,valor:Number(g.valor),titulo:g.descripcion||bonito(g.categoria_gasto),detalle:'Gasto · '+bonito(g.categoria_gasto),cuenta:g.proveedor||''})),
+  ...((rge&&!rge.error&&rge.data)||[]).map(g=>({tipo:'gasto',fecha:g.fecha_hora,metodo:g.metodo_pago,valor:Number(g.valor),titulo:g.descripcion||bonito(g.categoria_gasto),detalle:'Gasto · '+bonito(g.categoria_gasto)+' · pagado desde '+(g.cuentas?.nombre||'transferencia')+' (no sale de la caja)',cuenta:g.proveedor||''})),
   ...pc.map(p=>({tipo:'compra',fecha:p.fecha_pago,metodo:p.metodo_pago,valor:Number(p.valor_pago),titulo:'Pago a proveedor',detalle:'Compra · '+String(p.compra_id||'').slice(0,8),cuenta:''}))
  ].sort((a,b)=>new Date(b.fecha)-new Date(a.fecha));
  const totalMovimientos=movimientos.length;
@@ -107,7 +110,7 @@ async function caja(){
    <div class="cash-movement-list" id="cash-venta-list">${htmlVentas(dv)}</div>
   </details>
   <details class="cash-movements-section cash-fold"><summary><span><span class="cash-eyebrow">DETALLE DEL TURNO</span><strong>Movimientos de caja</strong></span><span class="cash-count" id="cash-movement-count">${totalMovimientos} movimientos</span></summary>
-   <div class="cash-movement-toolbar"><label for="cash-filter">Mostrar<select id="cash-filter"><option value="todos">Todos los movimientos</option><option value="ingreso">Ingresos</option><option value="gasto">Gastos</option><option value="compra">Pagos a proveedores</option></select></label><span>Del más reciente al más antiguo</span></div>
+   <div class="cash-movement-toolbar"><label for="cash-filter">Mostrar<select id="cash-filter"><option value="todos">Todos los movimientos</option><option value="ingreso">Ingresos</option><option value="gasto">Gastos</option><option value="compra">Pagos a proveedores</option><option value="m:EFECTIVO">Solo efectivo</option><option value="m:TRANSFERENCIA">Solo transferencia / cuenta digital</option></select></label><span>Del más reciente al más antiguo</span></div>
    <div class="cash-movement-list" id="cash-movement-list">${htmlMovimientos(movimientos)}</div>
   </details>
   <footer class="cash-actions"><div><strong>¿Terminaste el turno?</strong><small>Al cerrar, el efectivo contado entra a la cuenta Efectivo oficina.</small></div><div><button class="btn sec" id="gs">＋ Registrar gasto</button><button class="btn cash-close-button" id="ce">Realizar cierre de caja</button></div></footer>
@@ -115,7 +118,7 @@ async function caja(){
  $('#cash-hist').onclick=historialVista;
  saldoDigital().then(v=>{const e=$('#cash-saldo-digital');if(e)e.textContent=v===null?'—':dinero(v)});
  $('#gs').onclick=()=>gasto(cj);botonGastos($('#gs'));
- const filtrar=()=>{const filtro=$('#cash-filter').value,lista=movimientos.filter(m=>filtro==='todos'||m.tipo===filtro);$('#cash-movement-list').innerHTML=htmlMovimientos(lista);$('#cash-movement-count').textContent=lista.length+' movimientos'};
+ const filtrar=()=>{const filtro=$('#cash-filter').value,lista=movimientos.filter(m=>filtro==='todos'||(filtro.startsWith('m:')?(filtro==='m:EFECTIVO'?m.metodo==='EFECTIVO':m.metodo!=='EFECTIVO'):m.tipo===filtro));$('#cash-movement-list').innerHTML=htmlMovimientos(lista);$('#cash-movement-count').textContent=lista.length+' movimientos'};
  $('#cash-filter').onchange=filtrar;
  $('#cash-vfilter').onchange=e=>{const t=e.target.value;$('#cash-venta-list').innerHTML=htmlVentas(dv.filter(x=>t==='todos'||x.tipo_item===t))};
  $('#ce').onclick=()=>{
