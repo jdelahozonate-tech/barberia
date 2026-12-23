@@ -53,8 +53,8 @@ async function ventas(){
   if(errorRel)return toast(traducir(errorRel.message),true);
   (rel||[]).forEach(x=>cobradas.add(x.cita_id));
  }
- const hoyLocal=new Date().toLocaleDateString('en-CA'),cobroAnticipado=!!S.negocio?.cobro_cita_flexible;
- const pendientes=(citas||[]).filter(c=>!cobradas.has(c.id)&&(c.estado==='ATENDIDA'||new Date(c.fin)<=new Date()||(cobroAnticipado&&new Date(c.inicio).toLocaleDateString('en-CA')===hoyLocal)));
+ // Una cita pasa a cobro cuando se marca Atendida (o cuando ya pasó su hora de fin). Confirmada no se cobra.
+ const pendientes=(citas||[]).filter(c=>!cobradas.has(c.id)&&(c.estado==='ATENDIDA'||new Date(c.fin)<=new Date()));
  const ventaIds=(data||[]).map(v=>v.id),detallesPorVenta={};
  if(ventaIds.length){
   const{data:detalles,error:errorDetalles}=await sb.from('detalle_ventas').select('venta_id,descripcion,cantidad,tipo_item').eq('negocio_id',S.perfil.negocio_id).in('venta_id',ventaIds);
