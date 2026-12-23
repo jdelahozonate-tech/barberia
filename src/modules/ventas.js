@@ -55,6 +55,7 @@ async function ventas(){
  }
  // Una cita pasa a cobro cuando se marca Atendida (o cuando ya pasó su hora de fin). Confirmada no se cobra.
  const pendientes=(citas||[]).filter(c=>!cobradas.has(c.id)&&(c.estado==='ATENDIDA'||new Date(c.fin)<=new Date()));
+ let precioReserva=0;if(pendientes.some(c=>c.reserva_barbero)){try{const{data:fs}=await sb.from('servicios').select('precio').eq('negocio_id',S.perfil.negocio_id).eq('categoria','CITA').eq('estado','ACTIVO').limit(1);precioReserva=Number(fs?.[0]?.precio||0)}catch{}}
  const ventaIds=(data||[]).map(v=>v.id),detallesPorVenta={};
  if(ventaIds.length){
   const{data:detalles,error:errorDetalles}=await sb.from('detalle_ventas').select('venta_id,descripcion,cantidad,tipo_item').eq('negocio_id',S.perfil.negocio_id).in('venta_id',ventaIds);
@@ -95,7 +96,7 @@ async function ventas(){
  </section>
  ${resumenSaldos}
  <section><h3>Citas pendientes de cobro (${pendientes.length})</h3>
- ${pendientes.length?pendientes.map(c=>`<div class="row"><span><strong>${esc(c.clientes?.nombre||'Cliente')}</strong><br><small>${esc(c.servicios?.nombre||'Servicio')} · ${esc(c.barberos?.nombre||'Sin barbero')} · ${new Date(c.inicio).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small><br><strong>${dinero(c.servicios?.precio||0)}</strong></span><button class="btn" data-cobrar-cita="${c.id}">Cobrar cita</button></div>`).join(''):'<p class="empty">No hay citas pendientes de cobro.</p>'}
+ ${pendientes.length?pendientes.map(c=>`<div class="row"><span><strong>${esc(c.clientes?.nombre||'Cliente')}</strong><br><small>${esc(c.servicios?.nombre||'Servicio')} · ${esc(c.barberos?.nombre||'Sin barbero')} · ${new Date(c.inicio).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small><br>${c.reserva_barbero&&precioReserva>0?'<small>Servicio '+dinero(c.servicios?.precio||0)+' + Reserva '+dinero(precioReserva)+'</small><br><strong>Total '+dinero(Number(c.servicios?.precio||0)+precioReserva)+'</strong>':'<strong>'+dinero(c.servicios?.precio||0)+'</strong>'}</span><button class="btn" data-cobrar-cita="${c.id}">Cobrar cita</button></div>`).join(''):'<p class="empty">No hay citas pendientes de cobro.</p>'}
  </section><section><h3>${soloSaldo?'Ventas con saldo pendiente':'Ventas del período'} (${ventasFiltradas.length})</h3><label style="display:flex;align-items:center;gap:8px;margin:0 0 10px;font-weight:500"><input type="checkbox" id="ver-anuladas" ${verAnuladas?'checked':''} style="width:auto"> Mostrar ventas anuladas (historial)</label>
  ${ventasFiltradas.length?ventasFiltradas.map(v=>{
   const items=detallesPorVenta[v.id]||[],conceptos=items.map(x=>esc(x.descripcion)+(Number(x.cantidad)!==1?' × '+x.cantidad:'')).join(' · ');
