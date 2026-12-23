@@ -14,7 +14,7 @@ export function crearModuloCatalogos(deps) {
  const diaReg=r=>r.creado_en?new Date(r.creado_en).toLocaleDateString('en-CA',{timeZone:'America/Bogota'}):'';
  const enRango=r=>!conResumenClientes||((!fDesde||diaReg(r)>=fDesde)&&(!fHasta||diaReg(r)<=fHasta));
  const pintar=()=>{
-  if(conResumenClientes&&$('#cli-total')){const act=rows.filter(r=>r.estado==='ACTIVO').length,rg=rows.filter(enRango).length;$('#cli-total').textContent=rows.length;$('#cli-rango').textContent=act+' activos'+(fDesde||fHasta?' · '+rg+' registrados en el rango':'')}
+  if(conResumenClientes&&$('#cli-total')){const act=rows.filter(r=>r.estado==='ACTIVO').length,rg=rows.filter(enRango).length;$('#cli-total').textContent=rows.length;$('#cli-rango').textContent=act+' activos · '+(rows.length-act)+' inactivos'+(fDesde||fHasta?' · '+rg+' registrados en el rango':'')}
   if(esServicios){
    const categorias=[...new Set(rows.map(r=>(r.categoria||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
    const selector=$('#service-category'),valor=selector.value;
