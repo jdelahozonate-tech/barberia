@@ -53,7 +53,8 @@ async function ventas(){
   if(errorRel)return toast(traducir(errorRel.message),true);
   (rel||[]).forEach(x=>cobradas.add(x.cita_id));
  }
- const pendientes=(citas||[]).filter(c=>!cobradas.has(c.id)&&(c.estado==='ATENDIDA'||new Date(c.fin)<=new Date()));
+ const hoyLocal=new Date().toLocaleDateString('en-CA'),cobroAnticipado=!!S.negocio?.cobro_cita_flexible;
+ const pendientes=(citas||[]).filter(c=>!cobradas.has(c.id)&&(c.estado==='ATENDIDA'||new Date(c.fin)<=new Date()||(cobroAnticipado&&new Date(c.inicio).toLocaleDateString('en-CA')===hoyLocal)));
  const ventaIds=(data||[]).map(v=>v.id),detallesPorVenta={};
  if(ventaIds.length){
   const{data:detalles,error:errorDetalles}=await sb.from('detalle_ventas').select('venta_id,descripcion,cantidad,tipo_item').eq('negocio_id',S.perfil.negocio_id).in('venta_id',ventaIds);
@@ -151,9 +152,11 @@ async function nuevaVenta(pre,tipo='MIXTA'){
  const op=a=>a.map(o=>`<option value="${o.id}">${esc(o.nombre)}</option>`).join('');
  const lin=()=>!items.length?'':`<div class="ln edit-ln" style="grid-template-columns:minmax(0,1fr) 68px 34px;align-items:center"><select aria-label="Ítem">${items.map(i=>`<option value="${i.k}">${esc(i.n)}, ${dinero(i.p)}</option>`).join('')}</select><input type="number" min="1" value="1" inputmode="numeric" aria-label="Cantidad"><button type="button" class="btn sec rm" aria-label="Quitar ítem">×</button></div>`;
  const pl=()=>`<div class="ln"><select aria-label="Método de pago"><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA">Transferencia · Nequi</option></select><input type="number" min="0" inputmode="decimal" aria-label="Valor recibido"><select class="cu" hidden style="grid-column:1/-1" aria-label="Cuenta donde entró el pago"><option value="">Elige la cuenta donde entró</option>${cu.map(x=>`<option value="${x.id}">${esc(x.nombre)}${x.detalle?' ('+esc(x.detalle)+')':''}</option>`).join('')}</select></div>`;
+ const flexCita=!!(pre?.cita_id&&S.negocio?.cobro_cita_flexible&&!esBarbero);
  dlg.innerHTML=`<form id="df"><h2>${pre?.cita_id?'Cobrar cita':tipo==='PRODUCTOS'?'Venta de productos':tipo==='SERVICIOS'?'Venta de servicios':'Nueva venta'}</h2>
  <label for="v1">Cliente</label>${S.negocio?.busqueda_cliente_inicial?'<input id="v1q" type="search" placeholder="Escribe las primeras letras del nombre" autocomplete="off" aria-label="Buscar cliente">':''}<select id="v1" name="cliente_id"><option value="">Cliente de paso (sin registro)</option>${op(cl)}</select>${esBarbero?'<small class="mute">Si el cliente no está registrado, déjalo como cliente de paso.</small>':''}
  ${esBarbero?'<input type="hidden" id="v2" name="barbero_id" value="'+esc(S.perfil.barbero_id||'')+'">':'<label for="v2">Barbero'+(S.negocio?.barbero_obligatorio_servicios&&tipo!=='PRODUCTOS'?' *':'')+'</label><select id="v2" name="barbero_id"><option value="">'+(S.negocio?.barbero_obligatorio_servicios&&tipo!=='PRODUCTOS'?'Selecciona el barbero':'Sin barbero')+'</option>'+op(ba)+'</select>'}
+ ${flexCita?'<div id="vcmw" hidden><label for="vcm">Comisión de este servicio</label><select id="vcm" name="comision_cita"><option value="SI">Para el barbero que atendió</option><option value="NO">Sin comisión (queda para la barbería)</option></select><small class="mute">La cita la consiguió otro barbero. Aquí decides quién recibe la comisión.</small></div>':''}
  <label>${esBarbero?'Servicio':'Servicios y productos'}</label><div id="lns">${lin()}</div><button type="button" class="link" id="ad">Agregar otro ítem</button>
  ${esBarbero||tipo==='SERVICIOS'?'':'<details id="sinv" style="margin:8px 0"'+(items.length?'':' open')+'><summary>＋ Vender un producto sin inventario</summary><small class="mute">Para productos que aún no están cargados en el inventario. No descuenta existencias.</small><label for="sn">Producto</label><input id="sn" maxlength="80" placeholder="Ej. Cera, shampoo" autocomplete="off"><label for="sv">Valor de venta ($)</label><input id="sv" type="number" min="1" step="1" inputmode="numeric"><label for="sc">Lo que te costó ($) <span class="mute">(opcional)</span></label><input id="sc" type="number" min="0" step="1" inputmode="numeric"><small class="mute">Si no pones el costo, la ganancia de este producto se cuenta completa.</small><button type="button" class="btn sec" id="sa" style="margin-top:8px">Agregar a la venta</button></details>'}
  <label for="v3">Descuento</label><input id="v3" name="descuento" type="number" min="0" value="0" inputmode="decimal">
@@ -196,7 +199,7 @@ async function nuevaVenta(pre,tipo='MIXTA'){
  $('#lns').onclick=e=>{if(e.target.classList.contains('rm')){if(document.querySelectorAll('#lns .ln').length===1)return toast('La venta debe tener al menos un ítem.',true);e.target.closest('.ln').remove();ref()}};
  const agregarPago=$('#ap');if(agregarPago)agregarPago.onclick=()=>{const rec=pagos().reduce((s,x)=>s+x.v,0);$('#pgs').insertAdjacentHTML('beforeend',pl());$('#pgs .ln:last-child input').value=Math.max(0,calc().t-rec)||'';ref()};ref();
  {const bq=$('#v1q');if(bq)bq.oninput=e=>{const sel=$('#v1').value,r=cl.filter(c=>coincideInicio(c.nombre,e.target.value));$('#v1').innerHTML='<option value="">Cliente de paso (sin registro)</option>'+op(r);if(r.some(c=>c.id===sel))$('#v1').value=sel;else if(e.target.value.trim()&&r.length===1)$('#v1').value=r[0].id}}
- if(pre){$('#v1').value=pre.cliente_id||'';$('#v2').value=pre.barbero_id||'';const ls=()=>document.querySelectorAll('#lns .ln select');if(pre.servicio_id)ls()[0].value='s:'+pre.servicio_id;if(pre.fee&&items.some(x=>x.k==='s:'+pre.fee)){$('#ad').click();ls()[1].value='s:'+pre.fee}ref()}
+ if(pre){$('#v1').value=pre.cliente_id||'';$('#v2').value=pre.barbero_id||'';if(flexCita){const mostrar=()=>{$('#vcmw').hidden=!$('#v2').value||$('#v2').value===pre.barbero_id};$('#v2').addEventListener('change',mostrar);mostrar()}const ls=()=>document.querySelectorAll('#lns .ln select');if(pre.servicio_id)ls()[0].value='s:'+pre.servicio_id;if(pre.fee&&items.some(x=>x.k==='s:'+pre.fee)){$('#ad').click();ls()[1].value='s:'+pre.fee}ref()}
  let guardando=false;
  $('#df').onsubmit=async e=>{e.preventDefault();if(guardando)return;const boton=e.target.querySelector('button[type="submit"],button:not([type])');if(boton)boton.disabled=true;guardando=true;const f=Object.fromEntries(new FormData(e.target)),c=calc(),PG=pagos(),pago=PG.reduce((s,x)=>s+x.v,0),valoresPago=[...document.querySelectorAll('#pgs .ln input')].map(x=>Number(x.value));
   if(!c.L.length||c.L.some(l=>!l.i||!Number.isFinite(l.q)||l.q<=0||!Number.isFinite(l.i.p)||l.i.p<0)||!Number.isFinite(c.t)||!Number.isFinite(c.ds)||valoresPago.some(x=>!Number.isFinite(x)||x<0)||!Number.isFinite(pago)){guardando=false;if(boton)boton.disabled=false;return toast('Revisa las cantidades, precios y valores de pago. Deben ser números válidos y no negativos.',true)}
@@ -217,7 +220,8 @@ async function nuevaVenta(pre,tipo='MIXTA'){
    producto_id:l.i.k[0]==='p'?l.i.k.slice(2):null,
    cantidad:l.q
   }));
-  const{data:resVenta,error}=await sb.rpc('registrar_venta_transaccional',{
+  const{data:resVenta,error}=await sb.rpc(flexCita?'registrar_venta_cita_flexible':'registrar_venta_transaccional',{
+   ...(flexCita?{p_comision_barbero:!($('#vcmw').hidden===false&&f.comision_cita==='NO')}:{}),
    p_cliente_id:f.cliente_id||null,
    p_barbero_id:f.barbero_id||null,
    p_descuento:c.ds,

@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v89/);
+  assert.match(sw, /barberia-v90/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v89/);
+  assert.match(sw, /barberia-v90/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v89/);
+  assert.match(sw, /barberia-v90/);
 });
 
 
@@ -1062,7 +1062,7 @@ test('apertura y cierre de caja usan RPC transaccionales del backend', () => {
 test('ventas y abonos se registran con RPC y solo admiten efectivo o Nequi', () => {
   const ventas = readFileSync(resolve(root, 'src/modules/ventas.js'), 'utf8');
   const sql = readFileSync(resolve(root, 'supabase/migrations/20261203070000_etapas_2_7_control_financiero.sql'), 'utf8');
-  assert.match(ventas, /sb\.rpc\('registrar_venta_transaccional'/);
+  assert.match(ventas, /sb\.rpc\(flexCita\?'registrar_venta_cita_flexible':'registrar_venta_transaccional'/);
   assert.match(ventas, /sb\.rpc\('registrar_abono_venta_transaccional'/);
   assert.doesNotMatch(ventas, /from\('detalle_ventas'\)\.insert\(/);
   assert.doesNotMatch(ventas, /from\('pagos'\)\.insert\(/);
