@@ -71,10 +71,18 @@ export function crearModuloReportes(deps){
    rows=data.map(x=>({'Apertura':fechaHora(x.fecha_apertura),'Cierre':fechaHora(x.fecha_cierre),'Estado':x.estado_caja,'Saldo inicial':Number(x.saldo_inicial||0),'Efectivo esperado':Number(x.efectivo_esperado||0),'Efectivo contado':Number(x.efectivo_contado||0),'Diferencia':Number(x.diferencia||0),'Observaciones':x.observaciones||''}));
    summary=[resumen('Turnos consultados',rows.length),resumen('Efectivo esperado',sumar(rows,'Efectivo esperado')),resumen('Efectivo contado',sumar(rows,'Efectivo contado')),resumen('Diferencia acumulada',sumar(rows,'Diferencia'))];
   }else if(tipo==='BARBEROS'){
-   let data=await todos(()=>sb.from('detalle_ventas').select('id,descripcion,cantidad,subtotal,comision_generada,tipo_item,ventas!inner(id,fecha_hora,barbero_id,estado_venta,barberos(nombre))').eq('negocio_id',nid()).eq('tipo_item','SERVICIO').eq('ventas.estado_venta','PAGADA').gte('ventas.fecha_hora',inicio).lt('ventas.fecha_hora',fin).order('id'));
+   let data=await todos(()=>sb.from('detalle_ventas').select('id,descripcion,cantidad,subtotal,comision_generada,tipo_item,servicios(categoria),ventas!inner(id,fecha_hora,barbero_id,estado_venta,barberos(nombre),clientes(nombre),pagos(metodo_pago,estado_pago,cuentas(nombre)))').eq('negocio_id',nid()).eq('tipo_item','SERVICIO').eq('ventas.estado_venta','PAGADA').gte('ventas.fecha_hora',inicio).lt('ventas.fecha_hora',fin).order('id'));
    if(barberoId)data=data.filter(x=>x.ventas?.barbero_id===barberoId);
-   rows=data.map(x=>({'Fecha de pago':fechaHora(x.ventas?.fecha_hora),'Barbero':x.ventas?.barberos?.nombre||'—','Servicio':x.descripcion||'Servicio','Cantidad':Number(x.cantidad||0),'Valor servicio':Number(x.subtotal||0),'Comisión generada':Number(x.comision_generada||0),'Venta':String(x.ventas?.id||'').slice(0,8).toUpperCase()}));
-   summary=[resumen('Servicios pagados',rows.reduce((s,x)=>s+x.Cantidad,0)),resumen('Valor de servicios',sumar(rows,'Valor servicio')),resumen('Comisiones generadas',sumar(rows,'Comisión generada'))];
+   // Una fila por venta: servicios, reserva (cita) en columna aparte, método de pago y total del barbero.
+   const porVenta=new Map();
+   data.forEach(x=>{const v=x.ventas,k=v?.id;if(!k)return;
+    if(!porVenta.has(k)){const mp=[...new Set((v.pagos||[]).filter(q=>q.estado_pago==='REGISTRADO').map(q=>q.metodo_pago==='EFECTIVO'?'Efectivo':q.metodo_pago==='TRANSFERENCIA'?(q.cuentas?.nombre||'Transferencia'):String(q.metodo_pago||'').toLowerCase()))];
+     porVenta.set(k,{f:v.fecha_hora,b:v.barberos?.nombre||'—',c:v.clientes?.nombre||'Cliente de paso',m:mp.join(' + ')||'—',sv:[],vs:0,vr:0,cs:0,cr:0,n:0,id:k})}
+    const r=porVenta.get(k),esReserva=x.servicios?.categoria==='CITA';
+    if(esReserva){r.vr+=Number(x.subtotal||0);r.cr+=Number(x.comision_generada||0)}
+    else{r.sv.push(x.descripcion||'Servicio');r.vs+=Number(x.subtotal||0);r.cs+=Number(x.comision_generada||0);r.n+=Number(x.cantidad||0)}});
+   rows=[...porVenta.values()].sort((a,b)=>new Date(a.f)-new Date(b.f)).map(r=>({'Fecha de pago':fechaHora(r.f),'Barbero':r.b,'Cliente':r.c,'Servicio':r.sv.join(', ')||'Solo reserva','Método de pago':r.m,'Cantidad':r.n,'Valor servicio':r.vs,'Valor reserva (cita)':r.vr,'Comisión servicio':r.cs,'Comisión reserva (cita)':r.cr,'Venta':String(r.id).slice(0,8).toUpperCase(),'Total comisión del barbero':r.cs+r.cr}));
+   summary=[resumen('Servicios pagados',rows.reduce((s,x)=>s+x.Cantidad,0)),resumen('Valor de servicios',sumar(rows,'Valor servicio')),resumen('Valor de reservas',sumar(rows,'Valor reserva (cita)')),resumen('Comisión por servicios',sumar(rows,'Comisión servicio')),resumen('Comisión por reservas',sumar(rows,'Comisión reserva (cita)')),resumen('Total comisión de los barberos',sumar(rows,'Total comisión del barbero'))];
   }else if(tipo==='INVENTARIO'){
    const [ps,st]=await Promise.all([
     todos(()=>sb.from('productos').select('id,nombre,categoria,tipo_inventario,unidad_medida,costo_unitario,precio_venta,valor_actual,estado,control_stock').eq('negocio_id',nid()).order('nombre')),
