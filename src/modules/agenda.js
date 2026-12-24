@@ -140,13 +140,13 @@ async function nuevaCita(){
    const{error:ef}=await sb.rpc('poner_foto_cliente',{p_cliente_id:f.cliente_id,p_url:publica.publicUrl});if(ef)throw ef}catch(er){avisoFoto=' La foto no se pudo guardar: '+(er.message||'error')}}
   dlg.close();toast('Cita agendada.'+avisoFoto,!!avisoFoto);S.dia=partesNegocio(i.toISOString()).fecha;agenda()};
 }
-function editarCita(c){
+function editarCita(c,despues){
  const admin=['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol),gestiona=admin||(S.perfil.rol==='BARBERO'&&!!S.negocio?.enlace_barbero_activo&&!!S.perfil.barbero_id&&c.barbero_id===S.perfil.barbero_id);
  const E=['CONFIRMADA','ATENDIDA','CANCELADA'],estadoActual=c.estado==='PENDIENTE'?'CONFIRMADA':c.estado;if(!E.includes(estadoActual))E.push(estadoActual);
  const dur=Number(c.servicios?.duracion_minutos||Math.max(0,(new Date(c.fin)-new Date(c.inicio))/60000));
  const local=valorLocal(c.inicio);
  dlg.innerHTML='<form id="df"><h2>'+esc(c.clientes?.nombre)+'</h2><p class="mute">'+esc(c.servicios?.nombre)+' con '+esc(c.barberos?.nombre)+'.</p>'+
- (admin?'<label for="e3">Nueva fecha y hora</label><input id="e3" name="inicio" type="datetime-local" min="'+valorLocal(new Date()).slice(0,16)+'" value="'+local+'" required><label for="e1">Estado</label><select id="e1" name="estado">'+E.map(o=>'<option value="'+o+'"'+(o===estadoActual?' selected':'')+'>'+bonito(o)+'</option>').join('')+'</select><label for="e2">Observaciones</label><textarea id="e2" name="observaciones" rows="3">'+esc(c.observaciones||'')+'</textarea>'+wa(c,c.estado==='PENDIENTE'): '<p class="info">'+(gestiona?(c.estado==='PENDIENTE'?'Esta cita espera tu confirmación. Cuando confirmes, avisa al cliente por WhatsApp.':'Puedes avisarle al cliente o rechazar la cita si no puedes atenderla.'):'Vista de solo lectura. Solo un administrador o supervisor puede modificar esta cita.')+'</p>'+(gestiona&&c.estado==='PENDIENTE'?wa(c,true):''))+
+ (admin?'<label for="e3">Nueva fecha y hora</label><input id="e3" name="inicio" type="datetime-local"'+(new Date(c.inicio)>new Date()?' min="'+valorLocal(new Date()).slice(0,16)+'"':'')+' value="'+local+'" required><label for="e1">Estado</label><select id="e1" name="estado">'+E.map(o=>'<option value="'+o+'"'+(o===estadoActual?' selected':'')+'>'+bonito(o)+'</option>').join('')+'</select><label for="e2">Observaciones</label><textarea id="e2" name="observaciones" rows="3">'+esc(c.observaciones||'')+'</textarea>'+wa(c,c.estado==='PENDIENTE'): '<p class="info">'+(gestiona?(c.estado==='PENDIENTE'?'Esta cita espera tu confirmación. Cuando confirmes, avisa al cliente por WhatsApp.':'Puedes avisarle al cliente o rechazar la cita si no puedes atenderla.'):'Vista de solo lectura. Solo un administrador o supervisor puede modificar esta cita.')+'</p>'+(gestiona&&c.estado==='PENDIENTE'?wa(c,true):''))+
  (gestiona&&['PENDIENTE','CONFIRMADA'].includes(c.estado)?'<button type="button" class="btn block" id="rj" style="background:#C0272D;margin-top:12px">No puedo atenderte</button>':'')+
  (admin&&['CANCELADA','NO_ASISTIO'].includes(c.estado)?'<button type="button" class="btn sec block" id="del-cita" style="color:#C0272D;border-color:#C0272D;margin-top:12px">Eliminar cita</button>':'')+'<div class="acts"><button type="button" class="btn sec" id="cx">Cerrar</button>'+(admin?'<button class="btn">Guardar cambios</button>':'')+'</div></form>';
  dlg.showModal();$('#cx').onclick=()=>dlg.close();
@@ -166,7 +166,7 @@ function editarCita(c){
   if(cambioHorario){cambios.inicio=i.toISOString();cambios.fin=fin.toISOString()}
   const{error}=await sb.from('citas').update(cambios).eq('negocio_id',S.perfil.negocio_id).eq('id',c.id);
   if(error){guardando=false;if(boton)boton.disabled=false;return toast(traducir(error.message),true)}
-  dlg.close();toast(cambioHorario?'Cita reprogramada':'Cita actualizada');S.dia=partesNegocio(i.toISOString()).fecha;agenda();
+  dlg.close();toast(cambioHorario?'Cita reprogramada':'Cita actualizada');if(typeof despues==='function')return despues();S.dia=partesNegocio(i.toISOString()).fecha;agenda();
 
  };
 const dc=$('#del-cita');if(dc)dc.onclick=async()=>{if(dc.disabled)return;if(!confirm('¿Eliminar definitivamente esta cita? No se puede deshacer.'))return;dc.disabled=true;
@@ -199,5 +199,6 @@ async function porConfirmar(){
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>editarCita(data.find(c=>c.id===b.dataset.c)));
 }
 
+ S.editarCita=editarCita;
  return { agenda, porConfirmar };
 }
