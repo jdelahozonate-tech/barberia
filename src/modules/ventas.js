@@ -38,7 +38,7 @@ async function ventas(){
  const esBarbero=S.perfil.rol==='BARBERO';
  const filtro=S.filtroVentas||'HOY',desde=S.ventasDesde||fechaEnZona(),hasta=S.ventasHasta||desde;
  const rango=rangoVentas(filtro,desde,hasta),soloSaldo=S.filtroPagoVenta==='SALDO';
- let consultaVentas=sb.from('ventas').select('*,clientes(nombre,telefono),barberos(nombre)').eq('negocio_id',S.perfil.negocio_id);
+ let consultaVentas=sb.from('ventas').select('*,clientes(nombre,telefono),barberos(nombre),pagos(metodo_pago,estado_pago,cuentas(nombre))').eq('negocio_id',S.perfil.negocio_id);
  // Con saldo pendiente se muestran todas las fechas, para cobrar sin buscar venta por venta.
  consultaVentas=soloSaldo?consultaVentas.gt('saldo_pendiente',0).neq('estado_venta','ANULADA').order('fecha_hora',{ascending:true}).limit(500):consultaVentas.gte('fecha_hora',rango.desde).lt('fecha_hora',rango.hasta).order('fecha_hora',{ascending:false}).limit(500);
  const[{data,error},{data:citas,error:errorCitas}]=await Promise.all([
@@ -69,6 +69,7 @@ async function ventas(){
  };
  const tipoFiltro=S.filtroTipoVenta||'TODOS';
  const verAnuladas=S.verVentasAnuladas===true,ventasFiltradas=(data||[]).filter(v=>(tipoFiltro==='TODOS'||tipoVenta(v)===tipoFiltro)&&(verAnuladas||v.estado_venta!=='ANULADA'));
+ const metodosPago=v=>{const L=[...new Set((v.pagos||[]).filter(x=>x.estado_pago==='REGISTRADO').map(x=>x.metodo_pago==='EFECTIVO'?'Efectivo':x.metodo_pago==='TRANSFERENCIA'?(x.cuentas?.nombre||'Transferencia'):bonito(x.metodo_pago)))];return L.length?' · Pago: '+esc(L.join(' + ')):''};
  const etiquetasTipo={PRODUCTOS:'Productos',SERVICIOS:'Servicios',MIXTA:'Mixta',OTRA:'Sin clasificar'};
  const coloresTipo={PRODUCTOS:'background:#e8f5ec;color:#176b36;border:1px solid #b9e1c5',SERVICIOS:'background:#eaf1ff;color:#2454a6;border:1px solid #c5d6fb',MIXTA:'background:#fff3df;color:#8a5200;border:1px solid #f0d4a3',OTRA:'background:#f1f2f4;color:#555;border:1px solid #ddd'};
  const activa=k=>filtro===k?'':'sec';
@@ -102,7 +103,7 @@ async function ventas(){
   const items=detallesPorVenta[v.id]||[],conceptos=items.map(x=>esc(x.descripcion)+(Number(x.cantidad)!==1?' × '+x.cantidad:'')).join(' · ');
   const saldo=Number(v.saldo_pendiente)>0&&v.estado_venta!=='ANULADA';
   const tipo=tipoVenta(v),estilo=coloresTipo[tipo]||coloresTipo.OTRA;
-  return `<button class="row" data-id="${v.id}" style="border-left:4px solid ${tipo==='PRODUCTOS'?'#299653':tipo==='SERVICIOS'?'#4779d1':tipo==='MIXTA'?'#d99a35':'#999'};padding-left:12px"><span><strong>${esc(v.clientes?.nombre||'Cliente de paso')}</strong> ${v.estado_venta==='ANULADA'?'<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#fdecec;color:#a32020;border:1px solid #f3c2c2;font-size:.75rem">Anulada</span> ':''}<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;${estilo}">${etiquetasTipo[tipo]||'Sin clasificar'}</span><br><small>${new Date(v.fecha_hora).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'})} · Cobrado: ${dinero(v.total_pagado)}</small><br><small>${conceptos||'Sin detalle'}</small>${Number(v.descuento)>0?'<br><small>Descuento: '+dinero(v.descuento)+'</small>':''}${saldo?'<br><small>'+(esBarbero?'Pendiente de pago en caja: ':'Saldo pendiente: ')+dinero(v.saldo_pendiente)+(esBarbero?'':' · Deudor: '+esc(v.clientes?.nombre||'Cliente de paso'))+'</small>':''}</span><strong>${dinero(v.total_venta)}</strong></button>`;
+  return `<button class="row" data-id="${v.id}" style="border-left:4px solid ${tipo==='PRODUCTOS'?'#299653':tipo==='SERVICIOS'?'#4779d1':tipo==='MIXTA'?'#d99a35':'#999'};padding-left:12px"><span><strong>${esc(v.clientes?.nombre||'Cliente de paso')}</strong> ${v.estado_venta==='ANULADA'?'<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#fdecec;color:#a32020;border:1px solid #f3c2c2;font-size:.75rem">Anulada</span> ':''}<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;${estilo}">${etiquetasTipo[tipo]||'Sin clasificar'}</span><br><small>${new Date(v.fecha_hora).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'})} · Cobrado: ${dinero(v.total_pagado)}${metodosPago(v)}</small><br><small>${conceptos||'Sin detalle'}</small>${Number(v.descuento)>0?'<br><small>Descuento: '+dinero(v.descuento)+'</small>':''}${saldo?'<br><small>'+(esBarbero?'Pendiente de pago en caja: ':'Saldo pendiente: ')+dinero(v.saldo_pendiente)+(esBarbero?'':' · Deudor: '+esc(v.clientes?.nombre||'Cliente de paso'))+'</small>':''}</span><strong>${dinero(v.total_venta)}</strong></button>`;
  }).join(''):'<p class="empty">No hay ventas en el período seleccionado.</p>'}</section>`;
  $('#nv').onclick=()=>nuevaVenta(null,esBarbero?'SERVICIOS':'MIXTA');
  const bd=$('#btn-deben');if(bd){bd.onclick=()=>{S.filtroPagoVenta=soloSaldo?'TODAS':'SALDO';ventas()};

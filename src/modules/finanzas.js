@@ -411,25 +411,38 @@ async function registrarAnticipo(barberos){
   if(error){b.disabled=false;return toast(traducir(error.message),true)}dlg.close();toast('Anticipo registrado desde '+fuente+'.');comisiones();
  };
 }
+let filtroHist={desde:'',hasta:'',barbero:''};
 async function historialLiquidaciones(){
- const nid=S.perfil.negocio_id;
- const[r,l]=await Promise.all([
-  sb.from('liquidaciones_barbero').select('*,barberos(nombre)').eq('negocio_id',nid).order('creado_en',{ascending:false}).limit(40),
-  sb.from('comisiones').select('barbero_id,fecha_pago,valor_comision,barberos(nombre)').eq('negocio_id',nid).eq('estado_liquidacion','LIQUIDADA').is('liquidacion_id',null).order('fecha_pago',{ascending:false}).limit(200)
+ const nid=S.perfil.negocio_id,F=filtroHist;
+ let qL=sb.from('liquidaciones_barbero').select('*,barberos(nombre)').eq('negocio_id',nid);
+ if(F.desde)qL=qL.gte('fecha_liquidacion',F.desde);if(F.hasta)qL=qL.lte('fecha_liquidacion',F.hasta);if(F.barbero)qL=qL.eq('barbero_id',F.barbero);
+ let qC=sb.from('comisiones').select('barbero_id,fecha_pago,valor_comision,barberos(nombre)').eq('negocio_id',nid).eq('estado_liquidacion','LIQUIDADA').is('liquidacion_id',null);
+ if(F.desde)qC=qC.gte('fecha_pago',F.desde);if(F.hasta)qC=qC.lte('fecha_pago',F.hasta+'T23:59:59');if(F.barbero)qC=qC.eq('barbero_id',F.barbero);
+ const[r,l,rb]=await Promise.all([
+  qL.order('fecha_liquidacion',{ascending:false}).order('creado_en',{ascending:false}).limit(300),
+  qC.order('fecha_pago',{ascending:false}).limit(200),
+  sb.from('barberos').select('id,nombre').eq('negocio_id',nid).order('nombre')
  ]);
  if(r.error)return toast(r.error.message,true);if(l.error)return toast(l.error.message,true);
  const grupos={};
  (l.data||[]).forEach(x=>{const fecha=String(x.fecha_pago||'').slice(0,10),key=x.barbero_id+'|'+fecha;grupos[key]=grupos[key]||{nombre:x.barberos?.nombre||'Barbero',fecha,total:0,cantidad:0};grupos[key].total+=Number(x.valor_comision||0);grupos[key].cantidad++});
- dlg.innerHTML='<div class="liquidation-history"><header><span class="liquidation-eyebrow">CONSULTA DE PAGOS</span><h2>Historial de liquidaciones</h2><p>Pagos diarios, abonos y saldos pendientes.</p></header>'+
-  ((r.data||[]).length?(r.data||[]).map(x=>'<button type="button" class="liquidation-history-row" data-historial="'+x.id+'"><span><strong>'+esc(x.barberos?.nombre||'Barbero')+'</strong><small>'+new Date(x.fecha_liquidacion+'T12:00:00').toLocaleDateString('es-CO',{dateStyle:'medium'})+' · '+bonito(x.estado_liquidacion)+'</small></span><span><strong>'+dinero(x.total_neto)+'</strong><small>Pagado '+dinero(x.total_pagado)+' · Saldo '+dinero(x.saldo_pendiente)+'</small></span></button>').join(''):'<p class="empty">Todavía no hay liquidaciones registradas.</p>')+
+ const LQ=(r.data||[]).filter(x=>x.estado_liquidacion!=='ANULADA'),suma=c=>LQ.reduce((t,x)=>t+Number(x[c]||0),0);
+ const opsB='<option value="">Todos los barberos</option>'+(rb.data||[]).map(b=>'<option value="'+b.id+'"'+(F.barbero===b.id?' selected':'')+'>'+esc(b.nombre)+'</option>').join('');
+ dlg.innerHTML='<div class="liquidation-history"><header><span class="liquidation-eyebrow">CONSULTA DE PAGOS</span><h2>Historial de liquidaciones</h2><p>Toca una liquidación para ver su detalle.</p></header>'+
+  '<form id="hist-filtro" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:8px 0"><label>Desde<input type="date" id="hf-d" value="'+F.desde+'"></label><label>Hasta<input type="date" id="hf-h" value="'+F.hasta+'"></label><label>Barbero<select id="hf-b">'+opsB+'</select></label><button type="button" class="btn sec" id="hf-x">Quitar filtros</button></form>'+
+  '<div class="liquidation-summary-line"><span>Liquidaciones mostradas</span><strong>'+LQ.length+'</strong></div><div class="liquidation-summary-line"><span>Total neto</span><strong>'+dinero(suma('total_neto'))+'</strong></div><div class="liquidation-summary-line"><span>Total pagado</span><strong>'+dinero(suma('total_pagado'))+'</strong></div><div class="liquidation-net"><span>Saldo pendiente</span><strong>'+dinero(suma('saldo_pendiente'))+'</strong></div>'+
+  ((r.data||[]).length?(r.data||[]).map(x=>'<button type="button" class="liquidation-history-row" data-historial="'+x.id+'"><span><strong>'+esc(x.barberos?.nombre||'Barbero')+'</strong><small>'+new Date(x.fecha_liquidacion+'T12:00:00').toLocaleDateString('es-CO',{dateStyle:'medium'})+' · '+bonito(x.estado_liquidacion)+'</small></span><span><strong>'+dinero(x.total_neto)+'</strong><small>Pagado '+dinero(x.total_pagado)+' · Saldo '+dinero(x.saldo_pendiente)+'</small></span></button>').join(''):'<p class="empty">'+(F.desde||F.hasta||F.barbero?'No hay liquidaciones con esos filtros.':'Todavía no hay liquidaciones registradas.')+'</p>')+
   (Object.keys(grupos).length?'<h3>Liquidaciones anteriores</h3>'+Object.values(grupos).map(x=>'<div class="liquidation-history-row"><span><strong>'+esc(x.nombre)+'</strong><small>'+x.fecha+' · '+x.cantidad+' comisión(es)</small></span><strong>'+dinero(x.total)+'</strong></div>').join(''):'')+
   '<div class="acts"><button type="button" class="btn sec" id="hist-cerrar">Cerrar</button></div></div>';
  if(!dlg.open)dlg.showModal();$('#hist-cerrar').onclick=()=>dlg.close();
+ const refiltrar=()=>{filtroHist={desde:$('#hf-d').value,hasta:$('#hf-h').value,barbero:$('#hf-b').value};historialLiquidaciones()};
+ $('#hf-d').onchange=refiltrar;$('#hf-h').onchange=refiltrar;$('#hf-b').onchange=refiltrar;$('#hf-x').onclick=()=>{filtroHist={desde:'',hasta:'',barbero:''};historialLiquidaciones()};
  document.querySelectorAll('[data-historial]').forEach(b=>b.onclick=()=>verLiquidacion((r.data||[]).find(x=>x.id===b.dataset.historial)));
 }
 async function verLiquidacion(l){
- const{data:m,error}=await sb.from('movimientos_liquidacion_barbero').select('*').eq('negocio_id',S.perfil.negocio_id).eq('liquidacion_id',l.id).order('fecha_hora');
+ const[{data:m,error},rcom]=await Promise.all([sb.from('movimientos_liquidacion_barbero').select('*').eq('negocio_id',S.perfil.negocio_id).eq('liquidacion_id',l.id).order('fecha_hora'),sb.from('comisiones').select('valor_base,porcentaje,valor_comision,fecha_generacion,detalle_ventas(descripcion,cantidad,ventas(fecha_hora,clientes(nombre)))').eq('negocio_id',S.perfil.negocio_id).eq('liquidacion_id',l.id).order('fecha_generacion')]);
  if(error)return toast(error.message,true);
+ const servicios=rcom.error?[]:(rcom.data||[]);
  const[rc,ra]=await Promise.all([sb.from('cajas').select('id').eq('negocio_id',S.perfil.negocio_id).eq('estado_caja','ABIERTA').maybeSingle(),sb.from('cuentas').select('tipo').eq('negocio_id',S.perfil.negocio_id).eq('estado','ACTIVO').in('tipo',['EFECTIVO','NEQUI'])]);
  if(rc.error)return toast(rc.error.message,true);if(ra.error)return toast(ra.error.message,true);
  const cuentas=ra.data||[],fuentes=(rc.data?'<option value="CAJA">Caja del turno</option>':'')+(cuentas.some(x=>x.tipo==='EFECTIVO')?'<option value="OFICINA">Efectivo oficina</option>':'')+(cuentas.some(x=>x.tipo==='NEQUI')?'<option value="NEQUI">Nequi</option>':'');
@@ -437,7 +450,8 @@ async function verLiquidacion(l){
  const filas=(m||[]).map(x=>'<div class="liquidation-history-row"><span><strong>'+bonito(x.tipo_movimiento)+'</strong><small>'+esc(x.motivo||'')+' · '+new Date(x.fecha_hora).toLocaleDateString('es-CO')+(x.gasto_id?' · salió de '+nombreFuente[fuenteDe(x)]:'')+'</small></span><span><strong>'+dinero(x.valor)+'</strong>'+(puedeCorregir&&x.gasto_id?' <button type="button" class="btn sec" data-cambiar-fuente="'+x.id+'" style="padding:2px 10px;margin-left:8px">Cambiar fuente</button>':'')+'</span></div>').join('');
  dlg.innerHTML='<div class="liquidation-history"><header><span class="liquidation-eyebrow">DETALLE DE LIQUIDACIÓN</span><h2>'+esc(l.barberos?.nombre||'Barbero')+'</h2><p>'+l.fecha_liquidacion+' · '+bonito(l.estado_liquidacion)+'</p></header>'+
   '<div class="liquidation-summary-line"><span>Comisiones</span><strong>'+dinero(l.total_comisiones)+'</strong></div><div class="liquidation-summary-line"><span>Descuentos</span><strong class="liquidation-deduction">-'+dinero(l.total_descuentos)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos aplicados</span><strong class="liquidation-deduction">-'+dinero(l.total_anticipos)+'</strong></div><div class="liquidation-summary-line"><span>Neto</span><strong>'+dinero(l.total_neto)+'</strong></div><div class="liquidation-summary-line"><span>Pagado</span><strong>'+dinero(l.total_pagado)+'</strong></div><div class="liquidation-net"><span>Saldo pendiente</span><strong>'+dinero(l.saldo_pendiente)+'</strong></div>'+
-  (filas?'<h3>Movimientos</h3>'+filas:'')+
+  (servicios.length?'<h3>Servicios incluidos ('+servicios.length+')</h3>'+servicios.map(x=>{const d=x.detalle_ventas,v=d?.ventas;return '<div class="liquidation-history-row"><span><strong>'+esc(d?.descripcion||'Servicio')+'</strong><small>'+esc(v?.clientes?.nombre||'Cliente de paso')+' · '+(v?.fecha_hora?new Date(v.fecha_hora).toLocaleDateString('es-CO',{day:'2-digit',month:'short'}):'')+' · base '+dinero(x.valor_base)+' · '+Number(x.porcentaje||0)+'%</small></span><strong>'+dinero(x.valor_comision)+'</strong></div>'}).join(''):'')+
+  (filas?'<h3>Pagos y movimientos</h3>'+filas:'')+
   (Number(l.saldo_pendiente)>0&&l.estado_liquidacion!=='ANULADA'?'<form id="abono-form"><label>Registrar abono<input id="abono-valor" type="number" min="0.01" max="'+Number(l.saldo_pendiente)+'" step="0.01" value="'+Number(l.saldo_pendiente)+'" required></label><label>Fuente<select id="abono-fuente">' + fuentes + '</select></label><label>Observación<input id="abono-motivo" value="Abono a liquidación"></label><button class="btn block" id="abono-guardar">Registrar abono</button></form>':'')+
   '<div class="acts"><button type="button" class="btn sec" id="ver-cerrar">Volver</button></div></div>';
  $('#ver-cerrar').onclick=()=>historialLiquidaciones();
