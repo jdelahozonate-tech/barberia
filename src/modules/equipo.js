@@ -34,7 +34,8 @@ async function horarios(b){
 
 async function miPerfil(){
  const main=$('#main'),barberoId=S.perfil.barbero_id;
- if(S.perfil.rol!=='BARBERO'||!barberoId)return main.innerHTML='<div class="head"><h2>Mi perfil</h2></div><p class="empty">Tu usuario no está vinculado a un registro de barbero. Solicita a la administración que lo configure.</p>';
+ const esBarberoConPerfil=S.perfil.rol==='BARBERO'||(['ADMINISTRADOR','SUPERVISOR'].includes(S.perfil.rol)&&!!S.negocio?.enlace_barbero_activo);
+ if(!esBarberoConPerfil||!barberoId)return main.innerHTML='<div class="head"><h2>Mi perfil</h2></div><p class="empty">Tu usuario no está vinculado a un registro de barbero. Solicita a la administración que lo configure.</p>';
  const{data:b,error}=await sb.from('barberos').select('id,nombre,telefono,correo,fecha_ingreso,modelo_pago,porcentaje_comision,foto_url,observaciones,acepta_citas').eq('negocio_id',S.perfil.negocio_id).eq('id',barberoId).maybeSingle();
  if(error)return toast('No fue posible cargar tu perfil: '+error.message,true);
  if(!b)return main.innerHTML='<div class="head"><h2>Mi perfil</h2></div><p class="empty">No encontramos tu ficha de barbero. Contacta a la administración.</p>';
