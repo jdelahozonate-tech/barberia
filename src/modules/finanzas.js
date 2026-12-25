@@ -322,8 +322,8 @@ async function comisiones(){
  const P={};
  (rd.data||[]).filter(x=>!hechos.has(x.id)&&x.ventas?.barbero_id).forEach(x=>{
   const id=x.ventas.barbero_id;
-  P[id]=P[id]||{n:x.ventas.barberos?.nombre||'Barbero',t:0,anticipos:avances[id]||0,L:[]};
-  P[id].t+=Number(x.comision_generada||0);P[id].L.push(x);
+  P[id]=P[id]||{n:x.ventas.barberos?.nombre||'Barbero',t:0,tc:0,anticipos:avances[id]||0,L:[]};
+  P[id].t+=Number(x.comision_generada||0);P[id].tc+=Number(x.base_comision??x.subtotal??0);P[id].L.push(x);
  });
  const B=Object.entries(P);
  const totalComisiones=B.reduce((s,[,p])=>s+p.t,0);
@@ -351,11 +351,13 @@ async function efectivoDisponible(){const{data,error}=await sb.rpc('efectivo_en_
 async function saldoOficina(){const{data,error}=await sb.rpc('efectivo_oficina');return error||data===null||data===undefined?null:Number(data)}
 function prepararLiquidacion(id,p,cajaAbierta){
  let efectivoCaja=null,saldoOficinaActual=null,saldoNequi=null,saldosCargados=false;
- const anticipoDisponible=p.anticipos,neto=Math.max(0,p.t-anticipoDisponible);
- const filas=p.L.slice().sort((a,b)=>new Date(a.ventas.fecha_hora)-new Date(b.ventas.fecha_hora)).map(x=>'<div class="liquidation-detail-row"><span><strong>'+esc(x.descripcion||'Servicio')+'</strong><small>'+new Date(x.ventas.fecha_hora).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+' · '+(x.porcentaje_comision_aplicado||0)+'% · '+Number(x.cantidad||1)+' unidad(es)</small></span><strong>'+dinero(x.comision_generada)+'</strong></div>').join('');
+ const anticipoDisponible=p.anticipos,ofrece100=!!S.negocio?.liquidacion_sin_cobro_barberia;let cien=false;const TT=()=>cien?p.tc:p.t;
+ const neto=Math.max(0,p.t-anticipoDisponible);
+ const htmlFilas=()=>p.L.slice().sort((a,b)=>new Date(a.ventas.fecha_hora)-new Date(b.ventas.fecha_hora)).map(x=>'<div class="liquidation-detail-row"><span><strong>'+esc(x.descripcion||'Servicio')+'</strong><small>'+new Date(x.ventas.fecha_hora).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+' · '+(cien?'100':(x.porcentaje_comision_aplicado||0))+'% · '+Number(x.cantidad||1)+' unidad(es)</small></span><strong>'+dinero(cien?Number(x.base_comision??x.subtotal??0):x.comision_generada)+'</strong></div>').join('');
+ const filas=htmlFilas();
  dlg.innerHTML='<form id="liq-form" class="liquidation-form"><header><span class="liquidation-eyebrow">CIERRE DIARIO</span><h2>Liquidar a '+esc(p.n)+'</h2><p>Selecciona de qué fuente sale cada parte del pago.</p></header>'+
-  '<div class="liq-cols"><div class="liq-col"><div class="liquidation-breakdown">'+filas+'</div><div id="liq-transf"></div><label>Fecha de liquidación<input type="date" id="liq-fecha" value="'+fechaLiquidacion()+'" required></label>'+
-  '<div class="liquidation-summary-line"><span>Comisiones generadas</span><strong>'+dinero(p.t)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos disponibles</span><strong class="liquidation-deduction">−'+dinero(anticipoDisponible)+'</strong></div>'+
+  '<div class="liq-cols"><div class="liq-col">'+(ofrece100?'<label style="display:flex;gap:8px;align-items:flex-start;padding:10px;border:1px solid rgba(128,128,128,.3);border-radius:10px;margin-bottom:8px"><input type="checkbox" id="liq-cien" style="margin-top:3px"><span><strong>La barbería no cobra su parte en esta liquidación</strong><br><small>El barbero recibe el 100 % del valor del servicio, no solo su porcentaje. Aplica solo a esta liquidación y queda anotado.</small></span></label>':'')+'<div class="liquidation-breakdown" id="liq-filas">'+filas+'</div><div id="liq-transf"></div><label>Fecha de liquidación<input type="date" id="liq-fecha" value="'+fechaLiquidacion()+'" required></label>'+
+  '<div class="liquidation-summary-line"><span id="liq-lbl-com">Comisiones generadas</span><strong id="liq-com">'+dinero(p.t)+'</strong></div><div class="liquidation-summary-line"><span>Anticipos disponibles</span><strong class="liquidation-deduction">−'+dinero(anticipoDisponible)+'</strong></div>'+
   '<label>Descuento adicional<input type="number" id="liq-descuento" min="0" max="'+p.t+'" step="0.01" value="0"></label><label>Motivo del descuento<input id="liq-motivo" maxlength="180"></label>'+
   '<div class="liquidation-net"><span>Neto después de descuentos y anticipos</span><strong id="liq-neto">'+dinero(neto)+'</strong></div>'+
   '</div><div class="liq-col">'+
@@ -374,23 +376,26 @@ function prepararLiquidacion(id,p,cajaAbierta){
  }).catch(()=>{});
  const calc=()=>{
   const descuento=Number($('#liq-descuento').value)||0,pc=Number($('#liq-caja').value)||0,po=Number($('#liq-oficina').value)||0,pn=Number($('#liq-nequi').value)||0;
-  const aplicado=Math.min(anticipoDisponible,Math.max(0,p.t-descuento)),total=Math.max(0,p.t-descuento-aplicado),pagado=pc+po+pn,saldo=Math.max(0,total-pagado);
+  const aplicado=Math.min(anticipoDisponible,Math.max(0,TT()-descuento)),total=Math.max(0,TT()-descuento-aplicado),pagado=pc+po+pn,saldo=Math.max(0,total-pagado);
   $('#liq-neto').textContent=dinero(total);$('#liq-saldo').textContent='Pago total: '+dinero(pagado)+' · Saldo pendiente: '+dinero(saldo);
   return{descuento,pc,po,pn,total,pagado,saldo};
  };
  ['liq-descuento','liq-caja','liq-oficina','liq-nequi'].forEach(id=>$('#'+id).oninput=calc);calc();
+ if($('#liq-cien'))$('#liq-cien').onchange=e=>{cien=e.target.checked;$('#liq-filas').innerHTML=htmlFilas();$('#liq-com').textContent=dinero(TT());$('#liq-lbl-com').textContent=cien?'Valor de los servicios (100 %)':'Comisiones generadas';$('#liq-descuento').max=TT();
+  ['liq-caja','liq-oficina','liq-nequi'].forEach(i=>$('#'+i).value=0);if(cajaAbierta&&Number(efectivoCaja)>0)$('#liq-caja').value=Math.min(calc().total,Number(efectivoCaja));calc()};
  $('#liq-form').onsubmit=async e=>{
   e.preventDefault();const b=$('#liq-guardar');if(b.disabled)return;const x=calc(),motivo=$('#liq-motivo').value.trim();
   if(!saldosCargados)return toast('Espera a que se consulten los saldos disponibles.',true);
   if(!$('#liq-fecha').value)return toast('Selecciona la fecha de liquidación.',true);
-  if(!Number.isFinite(x.descuento)||x.descuento<0||x.descuento>p.t)return toast('El descuento supera el valor disponible.',true);
+  if(!Number.isFinite(x.descuento)||x.descuento<0||x.descuento>TT())return toast('El descuento supera el valor disponible.',true);
   if(x.descuento>0&&motivo.length<3)return toast('Indica el motivo del descuento.',true);
   if([x.pc,x.po,x.pn].some(v=>!Number.isFinite(v)||v<0)||x.pagado>x.total)return toast('Los pagos no pueden ser negativos ni superar el neto.',true);
   if(x.pc>0&&!cajaAbierta)return toast('No hay caja abierta para usar efectivo del cajón.',true);
   if(x.pc>Number(efectivoCaja??0)||x.po>Number(saldoOficinaActual??0)||x.pn>Number(saldoNequi??0))return toast('Una de las fuentes no tiene saldo suficiente. Revisa los disponibles.',true);
   if(cajaAbierta&&x.po>0&&Number(efectivoCaja)>=x.po&&!confirm('Hay una caja abierta con '+dinero(efectivoCaja)+' disponibles, pero vas a pagar '+dinero(x.po)+' desde Efectivo oficina. ¿Seguro que quieres pagar desde la oficina y no desde la caja?'))return;
   b.disabled=true;const descuentos=x.descuento>0?[{valor:x.descuento,motivo}]:[];
-  const{data,error}=await sb.rpc('liquidar_barbero_con_fuentes',{p_barbero_id:id,p_fecha:$('#liq-fecha').value,p_descuentos:descuentos,p_pago_caja:x.pc,p_pago_oficina:x.po,p_pago_nequi:x.pn,p_observaciones:$('#liq-observaciones')?.value?.trim()||null});
+  if(cien&&!confirm('Vas a liquidar a '+p.n+' con el 100 % del servicio ('+dinero(p.tc)+' en lugar de '+dinero(p.t)+'). La barbería no cobrará su parte. ¿Confirmas?')){b.disabled=false;return}
+  const{data,error}=await sb.rpc(cien?'liquidar_barbero_con_fuentes_100':'liquidar_barbero_con_fuentes',{p_barbero_id:id,p_fecha:$('#liq-fecha').value,p_descuentos:descuentos,p_pago_caja:x.pc,p_pago_oficina:x.po,p_pago_nequi:x.pn,p_observaciones:$('#liq-observaciones')?.value?.trim()||null});
   if(error){b.disabled=false;return toast(traducir(error.message),true)}
   dlg.close();toast('Liquidación registrada. Saldo pendiente: '+dinero(Number(data?.saldo_pendiente||0)));comisiones();
  };
