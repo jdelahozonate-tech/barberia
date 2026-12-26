@@ -130,9 +130,9 @@ function crearModuloInicioCompleto(deps) {
  }
  async function inicioSimple(){
   const a=new Date();a.setHours(0,0,0,0);const b=new Date(a);b.setDate(b.getDate()+1);
-  const r=await Promise.all([mio(sb.from('ventas').select('total_venta,fecha_hora').neq('estado_venta','ANULADA').gte('fecha_hora',a.toISOString()).lt('fecha_hora',b.toISOString())),mio(sb.from('citas').select('inicio,estado,clientes(nombre),barberos(nombre)').in('estado',['PENDIENTE','CONFIRMADA']).gte('inicio',a.toISOString()).lt('inicio',b.toISOString()).order('inicio'))]);
+  const r=await Promise.all([mio(sb.from('ventas').select('total_venta,fecha_hora,detalle_ventas(tipo_item,subtotal)').neq('estado_venta','ANULADA').gte('fecha_hora',a.toISOString()).lt('fecha_hora',b.toISOString())),mio(sb.from('citas').select('inicio,estado,clientes(nombre),barberos(nombre)').in('estado',['PENDIENTE','CONFIRMADA']).gte('inicio',a.toISOString()).lt('inicio',b.toISOString()).order('inicio'))]);
   const fallo=r.find(x=>x.error);if(fallo)return toast('No fue posible cargar el resumen: '+fallo.error.message,true);
-  const[v,c]=r.map(x=>x.data||[]),tot=suma(v,x=>x.total_venta),prox=c.filter(x=>new Date(x.inicio)>=new Date());
+  const SOLO=S.perfil.rol==='BARBERO'&&!!S.negocio?.barbero_resumen_solo_servicios,[v0,c]=r.map(x=>x.data||[]),v=SOLO?v0.filter(x=>(x.detalle_ventas||[]).some(d=>d.tipo_item==='SERVICIO')):v0,tot=suma(v,x=>SOLO?(x.detalle_ventas||[]).filter(d=>d.tipo_item==='SERVICIO').reduce((q,d)=>q+Number(d.subtotal||0),0):x.total_venta),prox=c.filter(x=>new Date(x.inicio)>=new Date());
   $('#main').innerHTML='<section class="dashboard-pro"><header class="dp-head"><div><div class="dp-kicker">DH Barber · Mi jornada</div><h2 class="dp-title">Resumen de hoy</h2><div class="dp-subtitle">Tu actividad y próximas citas</div></div></header><div class="dp-kpis"><div class="dp-kpi"><small>'+(S.perfil.rol==='BARBERO'?'Cobros asignados hoy':'Ventas propias hoy')+'</small><strong>'+dinero(tot)+'</strong></div><div class="dp-kpi"><small>'+(S.perfil.rol==='BARBERO'?'Servicios registrados':'Ventas realizadas')+'</small><strong>'+v.length+'</strong></div><div class="dp-kpi"><small>Citas por atender</small><strong>'+c.length+'</strong></div></div><section class="dp-card"><h3>Próximas citas</h3>'+(prox.length?'<table class="dp-table"><tbody>'+prox.slice(0,8).map(x=>'<tr><td>'+esc(x.clientes?.nombre||'Cliente')+'<small>'+esc(bonitoSeguro(x.estado))+'</small></td><td>'+esc(hora(x.inicio))+'</td></tr>').join('')+'</tbody></table>':'<p class="dp-empty">No tienes más citas pendientes hoy.</p>')+'</section></section>'
  }
  return {inicio}
@@ -384,12 +384,12 @@ async function informe(){
 async function inicioSimple(){
  const h0=new Date();h0.setHours(0,0,0,0);const h1=new Date(h0);h1.setDate(h1.getDate()+1);
  const respuestas=await Promise.all([
-  mio(sb.from('ventas').select('total_venta').neq('estado_venta','ANULADA').gte('fecha_hora',h0.toISOString()).lt('fecha_hora',h1.toISOString())),
+  mio(sb.from('ventas').select('total_venta,detalle_ventas(tipo_item,subtotal)').neq('estado_venta','ANULADA').gte('fecha_hora',h0.toISOString()).lt('fecha_hora',h1.toISOString())),
   mio(sb.from('citas').select('inicio,estado,clientes(nombre),barberos(nombre)').in('estado',['PENDIENTE','CONFIRMADA']).gte('inicio',h0.toISOString()).lt('inicio',h1.toISOString())).order('inicio'),
   ADM.includes(S.perfil.rol)?sb.from('stock_actual').select('nombre,existencias,stock_minimo').eq('negocio_id',S.perfil.negocio_id):Promise.resolve({data:[]})]);
  const fallo=respuestas.find(r=>r.error);if(fallo)return toast('No fue posible cargar el resumen: '+fallo.error.message,true);
- const[{data:v},{data:c},{data:s}]=respuestas;
- const tot=(v||[]).reduce((a,x)=>a+Number(x.total_venta),0),bajo=(s||[]).filter(x=>Number(x.existencias)<=Number(x.stock_minimo)),prox=(c||[]).filter(x=>new Date(x.inicio)>=new Date());
+ const[{data:v0},{data:c},{data:s}]=respuestas,SOLO=S.perfil.rol==='BARBERO'&&!!S.negocio?.barbero_resumen_solo_servicios,v=SOLO?(v0||[]).filter(x=>(x.detalle_ventas||[]).some(d=>d.tipo_item==='SERVICIO')):v0;
+ const tot=(v||[]).reduce((a,x)=>a+(SOLO?(x.detalle_ventas||[]).filter(d=>d.tipo_item==='SERVICIO').reduce((q,d)=>q+Number(d.subtotal||0),0):Number(x.total_venta)),0),bajo=(s||[]).filter(x=>Number(x.existencias)<=Number(x.stock_minimo)),prox=(c||[]).filter(x=>new Date(x.inicio)>=new Date());
  $('#main').innerHTML=`<div class="head"><h2>Hoy</h2></div>
  <div class="kp"><div><small>Vendido hoy</small><strong>${dinero(tot)}</strong></div><div><small>Ventas</small><strong>${(v||[]).length}</strong></div><div><small>Citas pendientes</small><strong>${(c||[]).length}</strong></div></div>
  <label>Próximas citas</label>${prox.length?prox.slice(0,5).map(x=>fila2(hora(x.inicio)+', '+esc(x.clientes?.nombre),esc(x.barberos?.nombre))).join(''):'<p class="empty">No hay más citas por atender hoy.</p>'}

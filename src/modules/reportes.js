@@ -44,9 +44,11 @@ export function crearModuloReportes(deps){
   const inicio=utcLocal(desde,'00:00:00'),fin=utcLocal(sumarDia(hasta),'00:00:00');
   let rows=[],summary=[],titulo=REPORTES.find(x=>x[0]===tipo)?.[1]||'Reporte';
   if(tipo==='VENTAS'||tipo==='CARTERA'||tipo==='CLIENTES'){
-   let q=()=>sb.from('ventas').select('id,fecha_hora,estado_venta,total_bruto,descuento,total_venta,total_pagado,saldo_pendiente,cliente_id,barbero_id,clientes(nombre,telefono),barberos(nombre)').eq('negocio_id',nid()).gte('fecha_hora',inicio).lt('fecha_hora',fin).order('fecha_hora',{ascending:false});
-   if(tipo==='CARTERA')q=()=>sb.from('ventas').select('id,fecha_hora,estado_venta,total_bruto,descuento,total_venta,total_pagado,saldo_pendiente,cliente_id,barbero_id,clientes(nombre,telefono),barberos(nombre)').eq('negocio_id',nid()).eq('estado_venta','PENDIENTE').gt('saldo_pendiente',0).gte('fecha_hora',inicio).lt('fecha_hora',fin).order('fecha_hora',{ascending:false});
+   let q=()=>sb.from('ventas').select('id,fecha_hora,estado_venta,total_bruto,descuento,total_venta,total_pagado,saldo_pendiente,cliente_id,barbero_id,clientes(nombre,telefono),barberos(nombre),detalle_ventas(tipo_item,subtotal)').eq('negocio_id',nid()).gte('fecha_hora',inicio).lt('fecha_hora',fin).order('fecha_hora',{ascending:false});
+   if(tipo==='CARTERA')q=()=>sb.from('ventas').select('id,fecha_hora,estado_venta,total_bruto,descuento,total_venta,total_pagado,saldo_pendiente,cliente_id,barbero_id,clientes(nombre,telefono),barberos(nombre),detalle_ventas(tipo_item,subtotal)').eq('negocio_id',nid()).eq('estado_venta','PENDIENTE').gt('saldo_pendiente',0).gte('fecha_hora',inicio).lt('fecha_hora',fin).order('fecha_hora',{ascending:false});
    let data=await todos(q);if(barberoId)data=data.filter(x=>x.barbero_id===barberoId);
+   // Destino: al filtrar por barbero, los productos son de la empresa y no se suman a lo suyo.
+   if(barberoId&&S.negocio?.barbero_resumen_solo_servicios){titulo+=' · solo servicios y reservas';data=data.map(x=>{const t=Number(x.total_venta||0),sv=(x.detalle_ventas||[]).filter(d=>d.tipo_item==='SERVICIO').reduce((a,d)=>a+Number(d.subtotal||0),0),r=t>0?Math.min(1,sv/t):1;return sv>0?{...x,total_bruto:Number(x.total_bruto||0)*r,descuento:Number(x.descuento||0)*r,total_venta:sv,total_pagado:Number(x.total_pagado||0)*r,saldo_pendiente:Number(x.saldo_pendiente||0)*r}:null}).filter(Boolean)}
    if(tipo==='CLIENTES'){
     const g={};data.filter(x=>x.estado_venta!=='ANULADA').forEach(x=>{const id=x.cliente_id||'SIN_CLIENTE';g[id]=g[id]||{cliente:x.clientes?.nombre||'Cliente de paso',telefono:x.clientes?.telefono||'',compras:0,total:0,pagado:0,saldo:0};g[id].compras++;g[id].total+=Number(x.total_venta||0);g[id].pagado+=Number(x.total_pagado||0);g[id].saldo+=Number(x.saldo_pendiente||0)});
     rows=Object.values(g).sort((a,b)=>b.total-a.total).map(x=>({'Cliente':x.cliente,'Teléfono':x.telefono,'Compras':x.compras,'Total comprado':x.total,'Pagado':x.pagado,'Saldo pendiente':x.saldo}));
@@ -58,8 +60,9 @@ export function crearModuloReportes(deps){
     if(tipo==='CARTERA'){titulo='Cartera de clientes';summary=[resumen('Clientes con saldo',new Set(data.map(x=>x.cliente_id).filter(Boolean)).size),resumen('Ventas pendientes',data.length),resumen('Saldo por cobrar',sumar(data,'saldo_pendiente'))]}
    }
   }else if(tipo==='PAGOS'){
-   let data=await todos(()=>sb.from('pagos').select('id,fecha_hora,valor_pago,metodo_pago,estado_pago,venta_id,ventas(id,estado_venta,barbero_id,clientes(nombre),barberos(nombre))').eq('negocio_id',nid()).gte('fecha_hora',inicio).lt('fecha_hora',fin).order('fecha_hora',{ascending:false}));
+   let data=await todos(()=>sb.from('pagos').select('id,fecha_hora,valor_pago,metodo_pago,estado_pago,venta_id,ventas(id,estado_venta,barbero_id,total_venta,clientes(nombre),barberos(nombre),detalle_ventas(tipo_item,subtotal))').eq('negocio_id',nid()).gte('fecha_hora',inicio).lt('fecha_hora',fin).order('fecha_hora',{ascending:false}));
    if(barberoId)data=data.filter(x=>x.ventas?.barbero_id===barberoId);
+   if(barberoId&&S.negocio?.barbero_resumen_solo_servicios){titulo+=' · solo servicios y reservas';data=data.map(x=>{const t=Number(x.ventas?.total_venta||0),sv=(x.ventas?.detalle_ventas||[]).filter(d=>d.tipo_item==='SERVICIO').reduce((a,d)=>a+Number(d.subtotal||0),0);return sv>0&&t>0?{...x,valor_pago:Number(x.valor_pago||0)*Math.min(1,sv/t)}:null}).filter(Boolean)}
    rows=data.map(x=>({'Fecha':fechaHora(x.fecha_hora),'Venta':String(x.venta_id||'').slice(0,8).toUpperCase(),'Cliente':x.ventas?.clientes?.nombre||'Cliente de paso','Barbero':x.ventas?.barberos?.nombre||'—','Método':x.metodo_pago,'Estado venta':x.ventas?.estado_venta||'—','Valor recibido':Number(x.valor_pago||0)}));
    summary=[resumen('Movimientos de pago',rows.length),resumen('Total recaudado',sumar(rows,'Valor recibido'))];
   }else if(tipo==='CAJA'){
