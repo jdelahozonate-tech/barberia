@@ -57,7 +57,7 @@ export function crearModuloResumen(deps) {
   document.querySelectorAll('.rx [data-m]').forEach(e=>e.onclick=()=>{const L=P.filter(p=>p.metodo_pago===e.dataset.m);abrirDetalle(dlg,esc,{titulo:bonito(e.dataset.m),sub:L.length+' pagos',filas:L.map(p=>({t:p.ventas?.clientes?.nombre||'Cliente de paso',s:hora(p.fecha_hora),v:dinero(p.valor_pago)})),total:['Total',dinero(suma(L,p=>p.valor_pago))]})});
   document.querySelectorAll('.rx [data-v]').forEach(e=>e.onclick=()=>{const v=V[+e.dataset.v];abrirDetalle(dlg,esc,{titulo:cliente(v),sub:hora(v.fecha_hora)+' · '+(v.estado_venta==='PAGADA'?'Pagada':'Pendiente de pago'),filas:(v.detalle_ventas||[]).filter(x=>!SOLO||x.tipo_item==='SERVICIO').map(x=>({t:x.descripcion+(Number(x.cantidad)!==1?' × '+x.cantidad:''),s:x.tipo_item==='SERVICIO'?'Mi comisión '+dinero(x.comision_generada):'Producto',v:dinero(x.subtotal)})),total:['Total',dinero(valV(v))]})});
   const mover=n=>{const x=new Date(y,m-1,d+n);if(x>new Date())return;resumen(iso(x))};
-  $('#rs-fecha').onchange=e=>e.target.value&&resumen(e.target.value);$('#rs-ant').onclick=()=>mover(-1);$('#rs-sig').onclick=()=>mover(1);$('#rs-hoy').onclick=()=>resumen(iso(new Date()));
+  $('#rs-fecha').onchange=e=>/^20\d\d-\d\d-\d\d$/.test(e.target.value)&&resumen(e.target.value);$('#rs-ant').onclick=()=>mover(-1);$('#rs-sig').onclick=()=>mover(1);$('#rs-hoy').onclick=()=>resumen(iso(new Date()));
  }
  return { resumen };
 }

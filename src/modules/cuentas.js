@@ -104,7 +104,7 @@ export function crearModuloCuentas(deps) {
    '<div class="ct-kpis four">'+tile('Saldo inicial del período',bloqueada?null:ini)+tile('Entradas',ent,'in')+tile('Salidas',sal,'out')+tile('Saldo final',fin)+'</div>'+
    '<div class="ct-table" role="table" aria-label="Movimientos de '+esc(c.nombre)+'"><div class="ct-row ct-th" role="row"><span>Fecha</span><span>Concepto</span><span class="num">Entrada</span><span class="num">Salida</span><span class="num">Saldo</span></div>'+
    (VF.length?VF.slice().reverse().map(m=>'<div class="ct-row" role="row"><span class="ct-date">'+fm(m.f)+'</span><span class="ct-concept"><strong>'+esc(m.t)+'</strong><small>'+esc(m.d)+'</small></span><span class="num in">'+(m.e>0?'+'+dinero(m.e):'')+'</span><span class="num out">'+(m.s>0?'−'+dinero(m.s):'')+'</span><span class="num bal">'+(m.saldo===null?'—':dinero(m.saldo))+'</span></div>').join(''):'<p class="empty ct-empty">No hay movimientos'+(tipoF==='todos'?' en este período.':' de este tipo en el período.')+'</p>')+'</div><p class="ct-note">'+VF.length+' movimiento'+(VF.length===1?'':'s')+(tipoF==='todos'?' en el período seleccionado.':' mostrados (los totales de arriba incluyen todos los movimientos del período).')+'</p></section>';
-  const nuevo=()=>detalle(c,{desde:$('#mv-d').value,hasta:$('#mv-h').value,tipo:$('#mv-t').value});
+  const nuevo=()=>{const ok=v=>!v||/^20\d\d-\d\d-\d\d$/.test(v);if(!ok($('#mv-d').value)||!ok($('#mv-h').value))return;detalle(c,{desde:$('#mv-d').value,hasta:$('#mv-h').value,tipo:$('#mv-t').value})};
   $('#mv-volver').onclick=cuentas;$('#mv-d').onchange=nuevo;$('#mv-h').onchange=nuevo;$('#mv-t').onchange=nuevo;
  }
  function formConciliar(c){

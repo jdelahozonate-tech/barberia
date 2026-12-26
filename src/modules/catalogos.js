@@ -10,7 +10,7 @@ export function crearModuloCatalogos(deps) {
  <input id="q" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre"><label class="chk"><input type="checkbox" id="inac"> Mostrar inactivos</label><div id="ls">Cargando…</div>`;
  const conResumenClientes=k==='clientes'&&!soloCrearCliente;
  if(conResumenClientes){const qi=$('#q');if(qi)qi.insertAdjacentHTML('beforebegin','<div class="cli-resumen" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:10px 0"><article style="padding:12px 16px;border-radius:12px;background:var(--card,#fff);border:1px solid rgba(128,128,128,.25);min-width:170px"><small>Clientes registrados</small><br><strong id="cli-total" style="font-size:1.6rem">…</strong><br><small id="cli-rango" class="mute"></small></article><label>Registrados desde<input type="date" id="cli-d"></label><label>Hasta<input type="date" id="cli-h"></label><button type="button" class="btn sec" id="cli-lim">Quitar fechas</button></div>');
-  const act=()=>{fDesde=$('#cli-d').value;fHasta=$('#cli-h').value;pintar()};$('#cli-d').onchange=act;$('#cli-h').onchange=act;$('#cli-lim').onclick=()=>{$('#cli-d').value='';$('#cli-h').value='';act()}}
+  const act=()=>{const d=$('#cli-d').value,h=$('#cli-h').value,ok=v=>!v||/^20\d\d-\d\d-\d\d$/.test(v);if(!ok(d)||!ok(h))return;fDesde=d;fHasta=h;pintar()};$('#cli-d').onchange=act;$('#cli-h').onchange=act;$('#cli-lim').onclick=()=>{$('#cli-d').value='';$('#cli-h').value='';act()}}
  const diaReg=r=>r.creado_en?new Date(r.creado_en).toLocaleDateString('en-CA',{timeZone:'America/Bogota'}):'';
  const enRango=r=>!conResumenClientes||((!fDesde||diaReg(r)>=fDesde)&&(!fHasta||diaReg(r)<=fHasta));
  const pintar=()=>{

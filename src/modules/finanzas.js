@@ -417,7 +417,9 @@ async function registrarAnticipo(barberos){
  };
 }
 let filtroHist={desde:'',hasta:'',barbero:''};
+const fechaBuena=v=>!v||/^20\d\d-\d\d-\d\d$/.test(v);
 async function historialLiquidaciones(){
+ if(!fechaBuena(filtroHist.desde)||!fechaBuena(filtroHist.hasta))filtroHist={...filtroHist,desde:fechaBuena(filtroHist.desde)?filtroHist.desde:'',hasta:fechaBuena(filtroHist.hasta)?filtroHist.hasta:''};
  const nid=S.perfil.negocio_id,F=filtroHist;
  let qL=sb.from('liquidaciones_barbero').select('*,barberos(nombre)').eq('negocio_id',nid);
  if(F.desde)qL=qL.gte('fecha_liquidacion',F.desde);if(F.hasta)qL=qL.lte('fecha_liquidacion',F.hasta);if(F.barbero)qL=qL.eq('barbero_id',F.barbero);
@@ -440,7 +442,7 @@ async function historialLiquidaciones(){
   (Object.keys(grupos).length?'<h3>Liquidaciones anteriores</h3>'+Object.values(grupos).map(x=>'<div class="liquidation-history-row"><span><strong>'+esc(x.nombre)+'</strong><small>'+x.fecha+' · '+x.cantidad+' comisión(es)</small></span><strong>'+dinero(x.total)+'</strong></div>').join(''):'')+
   '<div class="acts"><button type="button" class="btn sec" id="hist-cerrar">Cerrar</button></div></div>';
  if(!dlg.open)dlg.showModal();$('#hist-cerrar').onclick=()=>dlg.close();
- const refiltrar=()=>{filtroHist={desde:$('#hf-d').value,hasta:$('#hf-h').value,barbero:$('#hf-b').value};historialLiquidaciones()};
+ const fOk=v=>!v||/^20\d\d-\d\d-\d\d$/.test(v),refiltrar=()=>{if(!fOk($('#hf-d').value)||!fOk($('#hf-h').value))return;filtroHist={desde:$('#hf-d').value,hasta:$('#hf-h').value,barbero:$('#hf-b').value};historialLiquidaciones()};
  $('#hf-d').onchange=refiltrar;$('#hf-h').onchange=refiltrar;$('#hf-b').onchange=refiltrar;$('#hf-x').onclick=()=>{filtroHist={desde:'',hasta:'',barbero:''};historialLiquidaciones()};
  document.querySelectorAll('[data-historial]').forEach(b=>b.onclick=()=>verLiquidacion((r.data||[]).find(x=>x.id===b.dataset.historial)));
 }
