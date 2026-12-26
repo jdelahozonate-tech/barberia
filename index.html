@@ -552,6 +552,45 @@ main:has(.inventory-shell){max-width:1480px;padding:26px 28px 110px}
 }
 
 
+/* Liquidaciones: vista compacta y completa en computador (Destino) */
+.liq-c1,.liq-c2{display:grid;gap:10px;min-width:0;align-content:start}
+dialog:has(.liq-ancho){width:min(1040px,calc(100vw - 32px));max-height:94dvh;overflow-x:hidden}
+.liq-ancho{min-width:0!important;max-width:100%;box-sizing:border-box}
+.liq-ancho .liq-2c{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.liq-ancho .liq-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.liq-ancho .liq-kpis>div{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.liq-ancho .liq-kpis .liquidation-net{background:#172f4d;color:#d0dced;border-color:#172f4d}
+.liq-ancho .liq-kpis .liquidation-net strong{color:#fff}
+.liq-ancho .liq-kpis strong{font-size:1.05rem}
+.liq-ancho .liq-lista{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.liq-ancho .liq-lista .liquidation-history-row{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+.liq-ancho .liq-lista .liquidation-history-row:hover{background:#f7f9fc;border-color:#b9c8dc}
+.liq-ancho .liquidation-history-row>span:last-child{text-align:right}
+.liq-ancho .liquidation-history-row .btn{white-space:nowrap}
+.liq-ancho #hist-filtro{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.liq-ancho .liq-c2 h3,.liq-ancho .liq-c1 h3{margin:6px 0 0;font-size:.95rem}
+.dv-form{display:grid;gap:12px;width:min(640px,100%)}
+dialog:has(.dv-form){width:min(680px,calc(100vw - 32px))}
+.dv-filas{display:grid;gap:8px}
+.dv-fila{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px);gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.dv-ctl{display:flex;gap:6px}.dv-ctl input{min-width:0;flex:1;text-align:right}.dv-ctl .btn{padding:4px 10px}
+.dv-total{padding:10px 12px;border-radius:10px;font-size:.85rem}
+.dv-total.ok{background:#e8f6ee;color:#1d6b43}.dv-total.mal{background:#fff4dc;color:#946314}
+.liq-ancho .liquidation-history-row .btn,.liq-ancho .liquidation-summary-line .btn{font-size:.72rem;padding:3px 10px!important;margin-left:0!important}
+.liq-ancho .liq-c2>.liquidation-history-row>span:last-child{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.liq-ancho .liq-servicios{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff}
+.liq-ancho .liq-servicios .liquidation-history-row{padding:8px 0}
+@media(min-width:860px){
+ .liq-ancho .liq-servicios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}
+ .liq-ancho .liq-2c{grid-template-columns:minmax(270px,340px) minmax(0,1fr);align-items:start}
+ .liq-ancho .liq-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .liq-ancho .liq-lista{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .liquidation-shell.liq-pro .liquidation-grid{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+ .liquidation-shell.liq-pro .liquidation-card{padding:14px}
+ .liquidation-shell.liq-pro .liquidation-card-values{margin:12px 0 8px}
+}
+@media(max-width:560px){.dv-fila{grid-template-columns:1fr}}
+
 /* Pedidos de compra a proveedores */
 .supplier-orders-shell{max-width:1240px;margin:0 auto;display:grid;gap:18px}
 .supplier-orders-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
