@@ -70,6 +70,7 @@ export async function compartirTarjetaCumple({ nombre, telefono, fotoUrl, logoUr
   const archivo = new File([blob], 'Cumpleanos-' + String(nombre).replace(/\s+/g, '-') + '.jpg', { type: 'image/jpeg' });
   // En el computador de Destino el panel "Compartir" de Windows no sirve (sin contactos ni WhatsApp): se descarga la imagen y se abre WhatsApp Web.
   const escritorio = tema === 'destino' && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  if (escritorio) return vistaEscritorio({ canvas, blob, archivo, telefono, mensaje, toast });
   if (!escritorio && navigator.canShare?.({ files: [archivo] })) {
     try { await navigator.share({ files: [archivo], text: mensaje }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
@@ -130,4 +131,41 @@ async function dibujarTarjetaDestino({ nombre, fotoUrl, logoUrl, negocio, regalo
   x.fillStyle = '#f4f5f7'; x.beginPath(); x.roundRect(170, H - 118, W - 340, 54, 8); x.fill();
   x.fillStyle = '#0a0a0a'; x.font = `900 28px ${SERIF}`; espaciado(3); x.fillText('MARCANDO LA DIFERENCIA · SINCE 2022', CX, H - 82); espaciado(0);
   return c;
+}
+
+// Computador de Destino: WhatsApp Web no recibe imágenes por enlace. Se muestra la tarjeta en pantalla y, con un clic,
+// se copia al portapapeles y se abre el chat: la cajera solo pega con Ctrl+V. Si no se puede copiar, se descarga.
+function vistaEscritorio({ canvas, blob, archivo, telefono, mensaje, toast }) {
+  document.getElementById('tc-vista')?.remove();
+  const url = URL.createObjectURL(blob), tel = String(telefono || '').replace(/\D/g, ''), num = tel.length === 10 ? '57' + tel : tel;
+  const caja = document.createElement('div'); caja.id = 'tc-vista';
+  caja.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:12px;overflow:auto';
+  caja.innerHTML = '<div style="background:#fff;color:#111;border-radius:14px;max-width:440px;width:100%;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center">'
+    + '<h3 style="margin:0 0 8px">Tarjeta lista</h3><img alt="Tarjeta de cumpleaños" style="width:100%;max-height:52vh;object-fit:contain;border-radius:10px;background:#111" src="' + url + '">'
+    + '<p id="tc-ayuda" style="margin:10px 0;font-size:15px;line-height:1.4">1. Toca <b>Copiar y abrir WhatsApp</b>.<br>2. En el chat, presiona <b>Ctrl + V</b> y luego <b>Enviar</b>.</p>'
+    + '<div style="display:grid;gap:8px"><button type="button" id="tc-ok" style="padding:12px;border:0;border-radius:10px;background:#111;color:#fff;font-weight:700;font-size:16px;cursor:pointer">Copiar y abrir WhatsApp</button>'
+    + '<button type="button" id="tc-desc" style="padding:10px;border:1px solid #bbb;border-radius:10px;background:#fff;color:#111;font-size:15px;cursor:pointer">Descargar imagen</button>'
+    + '<button type="button" id="tc-x" style="padding:10px;border:0;background:none;color:#555;font-size:15px;cursor:pointer">Cerrar</button></div></div>';
+  document.body.appendChild(caja);
+  const cerrar = () => { caja.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); };
+  const descargar = () => { const a = document.createElement('a'); a.href = url; a.download = archivo.name; document.body.appendChild(a); a.click(); a.remove(); };
+  const ayuda = caja.querySelector('#tc-ayuda');
+  const pngListo = new Promise(ok => canvas.toBlob(ok, 'image/png')); // se prepara mientras se ve la vista previa
+  caja.querySelector('#tc-x').onclick = cerrar;
+  caja.querySelector('#tc-desc').onclick = descargar;
+  caja.querySelector('#tc-ok').onclick = async () => {
+    let copiada = false;
+    try {
+      const png = await pngListo;
+      if (png && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') { await Promise.race([navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]), new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), 2500))]); copiada = true; }
+    } catch { copiada = false; }
+    if (!copiada) descargar();
+    let abierta = null;
+    if (num.length >= 7) { abierta = window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(mensaje), '_blank'); if (abierta) abierta.opener = null; }
+    ayuda.innerHTML = copiada
+      ? '<b>Imagen copiada.</b> En el chat de WhatsApp presiona <b>Ctrl + V</b> y luego <b>Enviar</b>.'
+      : '<b>No se pudo copiar; la imagen se descargó.</b> En WhatsApp usa el clip 📎 y elige la imagen de la carpeta Descargas.';
+    if (num.length >= 7 && abierta === null) ayuda.innerHTML += '<br><b>El navegador bloqueó la ventana de WhatsApp:</b> permite las ventanas emergentes de esta página o abre el chat a mano.';
+    toast?.(copiada ? 'Imagen copiada. Pégala en el chat con Ctrl+V.' : 'Tarjeta descargada. Adjúntala en el chat de WhatsApp.');
+  };
 }
