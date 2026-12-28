@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v111/);
+  assert.match(sw, /barberia-v112/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v111/);
+  assert.match(sw, /barberia-v112/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v111/);
+  assert.match(sw, /barberia-v112/);
 });
 
 
@@ -1437,4 +1437,15 @@ test('ventas: filtro de saldo pendiente para cobrar fiados desde el listado', ()
   assert.match(v, /Por cobrar: /, 'resumen de lo que debe cada cliente');
   assert.match(v, /abre la caja/, 'avisa cuando la caja está cerrada y no se puede cobrar');
   assert.match(v, /registrar_abono_venta_transaccional/, 'el cobro usa el mismo registro de abonos de siempre');
+});
+
+test('venta con crédito guiado: solo con el interruptor por barbería y con textos de ayuda', () => {
+  const ventas = readFileSync(new URL('../src/modules/ventas.js', import.meta.url), 'utf8');
+  const mig = readFileSync(new URL('../supabase/migrations/20261228170000_venta_credito_guiado_destino.sql', import.meta.url), 'utf8');
+  assert.match(mig, /venta_credito_guiado boolean not null default false/);
+  assert.match(mig, /fe12118c-488b-4246-bf5c-e28070f71a77/);
+  assert.doesNotMatch(mig, /8bc917cd-8c50-49b0-a56d-eca06747d29d/);
+  assert.match(ventas, /S\.negocio\?\.venta_credito_guiado/);
+  for (let i = 1; i <= 6; i++) assert.match(ventas, new RegExp("ayuda\\('Paso " + i));
+  assert.match(ventas, /marcarPago\(false\)/);
 });
