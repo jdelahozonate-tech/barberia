@@ -22,3 +22,9 @@ y borra los respaldos de más de 14 noches. Si falla, te llega un correo.
 ## Restaurar
 Si hay que recuperar datos, cada pestaña tiene las filas tal cual estaban (columnas = columnas de la tabla).
 Pídele a Claude la restauración indicando la fecha del respaldo.
+
+## Versión por barbería (con informe gerencial)
+Cada corrida crea, por cada barbería, una hoja propia dentro de `Respaldos Barbería / <Barbería> /` con las pestañas:
+Dashboard, Informe gerencial, Recomendaciones, Clientes, _resumen y una pestaña por tabla (el respaldo, sin alterar).
+Las fotos van a `<Barbería> / Fotos`. En `_Plataforma` queda una hoja con los datos generales (negocios y administradores).
+Para actualizar: pega el nuevo `respaldo-barberia.gs` completo en el script, guarda y ejecuta `respaldoNocturno` una vez.
