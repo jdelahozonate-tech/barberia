@@ -11,7 +11,7 @@ y borra los respaldos de más de 14 noches. Si falla, te llega un correo.
    nombre `CLAVE`, valor = la clave secreta que te entregó Claude. Guarda.
 4. Arriba, elige la función **`respaldoNocturno`** y toca **Ejecutar** (autoriza los permisos de Drive, Hojas,
    conexión externa y correo). Al terminar mira tu Drive: debe aparecer la hoja del día.
-5. Elige la función **`configurarDisparador`** y toca **Ejecutar**. Queda programado todas las noches (2–3 a. m.).
+5. Elige la función **`configurarDisparador`** y toca **Ejecutar**. Queda programado todas las noches (11:30 p. m. y 12:30 a. m.).
 
 ## Seguridad
 - La clave solo permite *leer* el respaldo; no puede cambiar nada. En la base solo se guarda su huella.

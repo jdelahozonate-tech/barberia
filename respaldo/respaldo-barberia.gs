@@ -14,7 +14,7 @@ const CFG = {
   ANON: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdqcW9ieWplYmFsYnNjZ296dnBhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI5ODIzNDksImV4cCI6MjEwODU1ODM0OX0.ZaoLspsf1mYeoMS760MGiuTbvaoZVDlMK4YsucD946E',
   CARPETA: 'Respaldos Barbería',
   DIAS_A_GUARDAR: 14,
-  HORA: 2,            // hora local de la noche en que corre (2 = entre 2 y 3 a. m.)
+  HORARIOS: [[23, 30], [0, 30]], // 11:30 p. m. (antes del cierre) y 12:30 a. m. (después del cierre en temporada alta)
   PAGINA: 1000,       // filas por consulta
   MAX_MINUTOS: 5      // el límite de Google es 6; si se pasa, el resto sigue la noche siguiente (solo fotos)
 };
@@ -138,8 +138,10 @@ function avisar_(asunto, cuerpo) {
   try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), asunto, cuerpo); } catch (e) { /* sin permiso de correo */ }
 }
 
-/** Ejecuta esta función UNA vez para dejar el respaldo programado todas las noches. */
+/** Ejecuta esta función UNA vez: deja el respaldo a las 11:30 p. m. y a las 12:30 a. m. (hora de Colombia). */
 function configurarDisparador() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'respaldoNocturno') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('respaldoNocturno').timeBased().everyDays(1).atHour(CFG.HORA).create();
+  CFG.HORARIOS.forEach(function (h) {
+    ScriptApp.newTrigger('respaldoNocturno').timeBased().everyDays(1).inTimezone('America/Bogota').atHour(h[0]).nearMinute(h[1]).create();
+  });
 }
