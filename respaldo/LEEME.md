@@ -25,6 +25,6 @@ Pídele a Claude la restauración indicando la fecha del respaldo.
 
 ## Versión por barbería (con informe gerencial)
 Cada corrida crea, por cada barbería, una hoja propia dentro de `Respaldos Barbería / <Barbería> /` con las pestañas:
-Dashboard, Informe gerencial, Recomendaciones, Clientes, _resumen y una pestaña por tabla (el respaldo, sin alterar).
+Dashboard, Informe gerencial, Recomendaciones, Clientes (informe), _resumen y una pestaña por tabla (el respaldo, sin alterar).
 Las fotos van a `<Barbería> / Fotos`. En `_Plataforma` queda una hoja con los datos generales (negocios y administradores).
 Para actualizar: pega el nuevo `respaldo-barberia.gs` completo en el script, guarda y ejecuta `respaldoNocturno` una vez.

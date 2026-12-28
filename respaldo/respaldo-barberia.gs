@@ -154,7 +154,7 @@ function respaldoNegocio_(neg, D, carpeta, sello, errores, inicio) {
 }
 
 function ordenarPestanas_(ss) {
-  ['_resumen', 'Clientes', 'Recomendaciones', 'Informe gerencial', 'Dashboard'].forEach(function (n) {
+  ['_resumen', 'Clientes (informe)', 'Recomendaciones', 'Informe gerencial', 'Dashboard'].forEach(function (n) {
     const s = ss.getSheetByName(n);
     if (s) { ss.setActiveSheet(s); ss.moveActiveSheet(1); }
   });
@@ -365,7 +365,7 @@ function recomendar_(an) {
     const viejas = an.cartera.filter(function (c) { return c.dias > 7; });
     add(viejas.length ? 'ALTA' : 'MEDIA', 'Cartera', 'Hay ' + an.cartera.length + ' cuentas por cobrar por ' + dinero_(an.carteraTotal) + (viejas.length ? '; ' + viejas.length + ' llevan más de 7 días.' : '.'), 'Cobra primero las más antiguas (lista en el Informe gerencial) y define un plazo máximo de crédito.');
   }
-  if (an.seg['EN RIESGO'] > 0) add('MEDIA', 'Clientes', an.seg['EN RIESGO'] + ' clientes llevan entre 46 y 90 días sin volver.', 'Escríbeles por WhatsApp con una invitación personalizada. Filtra la hoja Clientes por Segmento = EN RIESGO (ordenada por lo que más gastan).');
+  if (an.seg['EN RIESGO'] > 0) add('MEDIA', 'Clientes', an.seg['EN RIESGO'] + ' clientes llevan entre 46 y 90 días sin volver.', 'Escríbeles por WhatsApp con una invitación personalizada. Filtra la pestaña "Clientes (informe)" por Segmento = EN RIESGO (ordenada por lo que más gastan).');
   if (an.seg.PERDIDO > 0) add('OPORTUNIDAD', 'Clientes', an.seg.PERDIDO + ' clientes llevan más de 90 días sin volver.', 'Una campaña de reactivación (ej. 15% en su próximo corte) puede recuperar una parte. Empieza por los que más gastaron.');
   if (an.cumples.length) add('OPORTUNIDAD', 'Clientes', an.cumples.length + ' clientes cumplen años este mes.', 'Salúdalos y ofrece la promoción de cumpleaños.');
   if (an.clientes.length >= 20 && an.sinTel / an.clientes.length > 0.2) add('MEDIA', 'Datos', pct_(an.sinTel / an.clientes.length) + ' de los clientes no tienen teléfono (' + an.sinTel + ').', 'Pide el WhatsApp al cobrar: sin teléfono no se puede reactivar ni recordar citas.');
@@ -502,7 +502,7 @@ function escribirRecomendaciones_(ss, an) {
 }
 
 function escribirClientes_(ss, an) {
-  const sh = ss.insertSheet('Clientes');
+  const sh = ss.insertSheet('Clientes (informe)');
   const enc = ['Cliente', 'Teléfono', 'Correo', 'Cumpleaños', 'Barbero preferido', 'Visitas', 'Total gastado', 'Ticket promedio', 'Última visita', 'Días sin venir', 'Saldo pendiente', 'Segmento', 'Estado'];
   const m = [enc].concat(an.clientes.map(function (c) {
     return [c.nombre, c.telefono, c.correo, c.nacimiento, c.barbero, c.visitas, c.total, c.ticket, c.ultima, c.dias === null ? '' : c.dias, c.saldo, c.segmento, c.estado];
