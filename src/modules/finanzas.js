@@ -274,7 +274,8 @@ async function gasto(){
  if(rCaja.error)return toast(rCaja.error.message,true);if(rCuentas.error)return toast(rCuentas.error.message,true);
  const cuentas=rCuentas.data||[],oficina=cuentas.find(x=>x.tipo==='EFECTIVO'),nequi=cuentas.find(x=>x.tipo==='NEQUI'),caja=rCaja.data;
  if(!oficina&&!nequi)return toast('No hay cuentas activas para registrar el gasto.',true);
- const fuentes=(caja?'<option value="CAJA">Caja del turno</option>':'')+(oficina?'<option value="OFICINA">Efectivo oficina</option>':'')+(nequi?'<option value="NEQUI">Nequi</option>':'');
+ const claro=!!S.negocio?.detalle_gastos_anticipos;
+ const fuentes=(caja?'<option value="CAJA">'+(claro?'Efectivo – caja del turno':'Caja del turno')+'</option>':'')+(oficina?'<option value="OFICINA">'+(claro?'Efectivo – oficina':'Efectivo oficina')+'</option>':'')+(nequi?'<option value="NEQUI">'+(claro?'Transferencia – '+esc(nequi.nombre||'cuenta digital'):'Nequi')+'</option>':'');
  dlg.innerHTML='<form id="df"><h2>Registrar gasto</h2><label for="g1">Categoría</label><select id="g1" name="categoria_gasto">'+['OPERATIVO','INSUMOS','PRODUCTOS','COMISIONES','SERVICIOS_PUBLICOS','ARRIENDO','NOMINA','DEVOLUCION_VENTA','OTRO'].map(o=>'<option value="'+o+'">'+bonito(o)+'</option>').join('')+'</select>'+
   '<label for="g2">Descripción</label><input id="g2" name="descripcion" required><label for="g3">Valor</label><input id="g3" name="valor" type="number" min="1" inputmode="decimal" required>'+
   '<label for="g6">¿De dónde sale el dinero?</label><select id="g6" required>'+fuentes+'</select><label for="g5">Proveedor</label><input id="g5" name="proveedor">'+
