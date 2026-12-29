@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v120/);
+  assert.match(sw, /barberia-v121/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v120/);
+  assert.match(sw, /barberia-v121/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v120/);
+  assert.match(sw, /barberia-v121/);
 });
 
 
@@ -1472,4 +1472,12 @@ test('cuentas: Entradas y Salidas tocables solo con el interruptor por barbería
   assert.match(c, /const dinamico=!!S\.negocio\?\.detalle_gastos_anticipos/);
   assert.match(c, /data-ver=/);
   assert.match(c, /tipo\}\)/);
+});
+
+test('mis comisiones clara: tarjetas tocables que filtran servicios, reservas, anticipos y liquidado (solo con el interruptor)', () => {
+  const fin = readFileSync(new URL('../src/modules/finanzas.js', import.meta.url), 'utf8');
+  assert.match(fin, /async function misComisionesClara/);
+  assert.match(fin, /S\.negocio\?\.detalle_gastos_anticipos&&S\.perfil\.barbero_id\)return misComisionesClara/);
+  assert.match(fin, /data-f=/);
+  assert.match(fin, /Reservas \(agenda\)/);
 });

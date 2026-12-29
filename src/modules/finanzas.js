@@ -550,7 +550,53 @@ async function verLiquidacion(l){
  };
 }
 
+// Vista clara para el barbero (solo negocios con detalle_gastos_anticipos, p. ej. Destino Barber): tarjetas tocables que filtran la lista.
+async function misComisionesClara(){
+ const b=S.perfil.barbero_id,nid=S.perfil.negocio_id,main=$('#main');
+ const[rd,rl,rm]=await Promise.all([
+  sb.from('detalle_ventas').select('id,descripcion,cantidad,subtotal,base_comision,porcentaje_comision_aplicado,comision_generada,ventas!inner(fecha_hora,barbero_id,estado_venta)').eq('negocio_id',nid).eq('ventas.barbero_id',b).eq('ventas.estado_venta','PAGADA').gt('comision_generada',0).order('id',{ascending:false}).limit(1000),
+  sb.from('comisiones').select('detalle_id').eq('negocio_id',nid).eq('barbero_id',b).limit(5000),
+  sb.from('movimientos_liquidacion_barbero').select('id,tipo_movimiento,valor,movimiento_origen_id,motivo,metodo_pago,fecha_hora').eq('negocio_id',nid).eq('barbero_id',b).in('tipo_movimiento',['ANTICIPO','APLICACION_ANTICIPO']).limit(5000)
+ ]);
+ if(rd.error)return toast(rd.error.message,true);if(rl.error)return toast(rl.error.message,true);
+ const pagado=new Set((rl.data||[]).map(x=>x.detalle_id)),zona=S.negocio?.zona_horaria||'America/Bogota';
+ const L=(rd.data||[]).sort((p,q)=>new Date(q.ventas.fecha_hora)-new Date(p.ventas.fecha_hora));
+ const esReserva=x=>/reserva|agenda/i.test(x.descripcion||'');
+ const pend=L.filter(x=>!pagado.has(x.id)),hist=L.filter(x=>pagado.has(x.id));
+ const sum=a=>a.reduce((t,x)=>t+Number(x.comision_generada||0),0);
+ const pendServ=pend.filter(x=>!esReserva(x)),pendRes=pend.filter(esReserva);
+ const mov=rm.error?[]:(rm.data||[]),aplicado={};
+ mov.filter(m=>m.tipo_movimiento==='APLICACION_ANTICIPO').forEach(m=>{aplicado[m.movimiento_origen_id]=(aplicado[m.movimiento_origen_id]||0)+Number(m.valor||0)});
+ const ants=mov.filter(m=>m.tipo_movimiento==='ANTICIPO').map(m=>({...m,pendiente:Math.max(0,Number(m.valor||0)-(aplicado[m.id]||0))})).filter(m=>m.pendiente>0).sort((x,y)=>new Date(y.fecha_hora)-new Date(x.fecha_hora));
+ const totAnt=ants.reduce((t,m)=>t+m.pendiente,0),totPend=sum(pend);
+ let filtro='pend';
+ const dia=d=>{const t=new Date(d).toLocaleDateString('es-CO',{timeZone:zona,weekday:'long',day:'numeric',month:'long'});return t.charAt(0).toUpperCase()+t.slice(1)};
+ const lineas=n=>n+(n===1?' línea':' líneas');
+ const diaKey=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:zona});
+ const hora=d=>new Date(d).toLocaleTimeString('es-CO',{timeZone:zona,hour:'numeric',minute:'2-digit'});
+ const fila=x=>'<div class="row" style="align-items:center"><span><strong>'+esc(x.descripcion||'Servicio')+'</strong>'+(esReserva(x)&&!/reserva/i.test(x.descripcion||'')?' <small>(reserva)</small>':'')+'<br><small>'+hora(x.ventas.fecha_hora)+' · '+(x.porcentaje_comision_aplicado??'')+'% de '+dinero(x.base_comision??x.subtotal)+'</small></span><strong>'+dinero(x.comision_generada)+'</strong></div>';
+ const grupos=lista=>{const G=new Map();lista.forEach(x=>{const k=diaKey(x.ventas.fecha_hora);if(!G.has(k))G.set(k,[]);G.get(k).push(x)});
+  return [...G.values()].map(a=>'<h3 style="margin:16px 0 4px;">'+dia(a[0].ventas.fecha_hora)+' <small style="font-weight:400">· '+a.length+' ('+a.filter(x=>!esReserva(x)).length+' servicios'+(a.some(esReserva)?' + '+a.filter(esReserva).length+' reservas':'')+') · '+dinero(sum(a))+'</small></h3>'+a.map(fila).join('')).join('')};
+ const tarjeta=(f,t,v,sub)=>'<button type="button" data-f="'+f+'" class="mc-card" style="all:unset;box-sizing:border-box;cursor:pointer;display:block;padding:12px 14px;border:2px solid '+(filtro===f?'#16233b':'#e3e7ee')+';border-radius:12px;background:#fff;min-width:150px;flex:1"><small>'+t+'</small><br><strong style="font-size:1.25em">'+v+'</strong><br><small>'+sub+'</small></button>';
+ const pinta=()=>{
+  let lista=[],titulo='',vacio='No hay movimientos en esta lista.';
+  if(filtro==='pend'){lista=pend;titulo='Todo lo pendiente por cobrar'}
+  else if(filtro==='serv'){lista=pendServ;titulo='Servicios pendientes'}
+  else if(filtro==='res'){lista=pendRes;titulo='Reservas (agenda) pendientes'}
+  else if(filtro==='liq'){lista=hist.slice(0,60);titulo='Ya liquidado (últimos 60)'}
+  const cuerpo=filtro==='ant'
+   ?(ants.length?ants.map(m=>'<div class="row" style="align-items:center"><span><strong>'+esc(m.motivo||'Anticipo')+'</strong><br><small>'+new Date(m.fecha_hora).toLocaleString('es-CO',{timeZone:zona,day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' · '+esc(bonito(m.metodo_pago||''))+'</small></span><strong>'+dinero(m.pendiente)+'</strong></div>').join(''):'<p class="empty">No tienes anticipos pendientes.</p>')
+   :(lista.length?grupos(lista):'<p class="empty">'+vacio+'</p>');
+  main.innerHTML='<div class="head"><h2>Mis comisiones</h2></div>'+
+   '<div style="background:#16233b;color:#fff;border-radius:14px;padding:16px;margin-bottom:12px"><small>Por cobrar</small><br><strong style="font-size:1.8em">'+dinero(totPend)+'</strong><br><small>'+pend.length+' en total = '+pendServ.length+' servicios ('+dinero(sum(pendServ))+') + '+pendRes.length+' reservas ('+dinero(sum(pendRes))+')'+(totAnt>0?' · anticipos −'+dinero(totAnt)+' · neto estimado '+dinero(Math.max(0,totPend-totAnt)):'')+'</small></div>'+
+   '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">'+tarjeta('pend','Todo pendiente',dinero(totPend),lineas(pend.length))+tarjeta('serv','Servicios',dinero(sum(pendServ)),pendServ.length+' servicios')+tarjeta('res','Reservas (agenda)',dinero(sum(pendRes)),pendRes.length+' reservas')+(ants.length?tarjeta('ant','Anticipos',dinero(totAnt),ants.length+' pendiente'+(ants.length===1?'':'s')):'')+tarjeta('liq','Ya liquidado',dinero(sum(hist)),lineas(hist.length))+'</div>'+
+   '<p class="mute" style="margin:4px 0 0">Toca una tarjeta para ver el detalle. Estás viendo: <strong>'+(filtro==='ant'?'Anticipos pendientes':titulo)+'</strong></p>'+cuerpo;
+  main.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{filtro=c.dataset.f;pinta()});
+ };
+ pinta();
+}
 async function misComisiones(){
+ if(S.negocio?.detalle_gastos_anticipos&&S.perfil.barbero_id)return misComisionesClara();
  const b=S.perfil.barbero_id,main=$('#main');
  if(!b)return main.innerHTML='<div class="head"><h2>Mis comisiones</h2></div><p class="empty">Tu usuario no está ligado a un barbero. Pide a la administración que lo configure.</p>';
  const[rd,rl]=await Promise.all([sb.from('detalle_ventas').select('id,descripcion,cantidad,subtotal,base_comision,porcentaje_comision_aplicado,comision_generada,ventas!inner(fecha_hora,barbero_id,estado_venta)').eq('negocio_id',S.perfil.negocio_id).eq('ventas.barbero_id',b).eq('ventas.estado_venta','PAGADA').gt('comision_generada',0).limit(500),sb.from('comisiones').select('detalle_id').eq('negocio_id',S.perfil.negocio_id).eq('barbero_id',b).limit(2000)]);
