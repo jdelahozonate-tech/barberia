@@ -84,6 +84,7 @@ async function caja(){
     <div><span>Compras pagadas en efectivo</span><strong class="negative">−${dinero(cEf)}</strong></div>
     <div class="cash-balance-total"><span>Efectivo que debe haber</span><strong>${dinero(esp)}</strong></div>
    </div>
+   ${S.negocio?.detalle_gastos_anticipos?`<details class="cash-fold cash-gastos-detalle"><summary>Ver cuáles son los gastos en efectivo <span class="cash-count">${movimientos.filter(m=>m.tipo==='gasto'&&m.metodo==='EFECTIVO').length}</span></summary><div class="cash-movement-list">${htmlMovimientos(movimientos.filter(m=>m.tipo==='gasto'&&m.metodo==='EFECTIVO'))||'<p class="mute">No hay gastos en efectivo en este turno.</p>'}</div></details>`:''}
   </section>
   <section class="cash-balance-panel"><div class="cash-section-heading"><div><span class="cash-eyebrow">TRANSFERENCIAS</span><h3>Recibido hoy por transferencia</h3></div><span class="cash-count">${trans.length} pago${trans.length===1?'':'s'}</span></div>
    ${bloqueTransferencias(ingresos,'Entran directo a la cuenta Nequi. Compáralas con tu cuenta al cerrar la caja.')}
@@ -304,6 +305,23 @@ function movimientosAnticipo(movimientos){
  });
  return saldos;
 }
+// Detalle de anticipos pendientes por barbero (solo negocios con detalle_gastos_anticipos, p. ej. Destino Barber).
+async function verAnticipos(){
+ const nid=S.perfil.negocio_id;
+ const r=await sb.from('movimientos_liquidacion_barbero').select('id,barbero_id,tipo_movimiento,valor,movimiento_origen_id,motivo,metodo_pago,fecha_hora,barberos(nombre)').eq('negocio_id',nid).in('tipo_movimiento',['ANTICIPO','APLICACION_ANTICIPO']).order('fecha_hora',{ascending:false}).limit(10000);
+ if(r.error)return toast('No fue posible cargar los anticipos: '+traducir(r.error.message),true);
+ const mov=r.data||[],aplicado={};
+ mov.filter(m=>m.tipo_movimiento==='APLICACION_ANTICIPO').forEach(m=>{aplicado[m.movimiento_origen_id]=(aplicado[m.movimiento_origen_id]||0)+Number(m.valor||0)});
+ const pend=mov.filter(m=>m.tipo_movimiento==='ANTICIPO').map(m=>({...m,pendiente:Math.max(0,Number(m.valor||0)-(aplicado[m.id]||0))})).filter(m=>m.pendiente>0);
+ const por={};pend.forEach(m=>{const k=m.barbero_id;por[k]=por[k]||{n:m.barberos?.nombre||'Barbero',t:0,L:[]};por[k].t+=m.pendiente;por[k].L.push(m)});
+ const grupos=Object.values(por).sort((a,b)=>a.n.localeCompare(b.n)),total=grupos.reduce((t,g)=>t+g.t,0);
+ const fecha=d=>new Date(d).toLocaleString('es-CO',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+ const fila=m=>'<div class="row" style="align-items:center"><span><strong>'+esc(m.motivo||'Anticipo')+'</strong><br><small>'+fecha(m.fecha_hora)+' · '+esc(bonito(m.metodo_pago||''))+(m.pendiente<Number(m.valor)?' · anticipo de '+dinero(m.valor):'')+'</small></span><span style="text-align:right"><strong>'+dinero(m.pendiente)+'</strong></span></div>';
+ dlg.innerHTML='<div><h2>Anticipos pendientes</h2><p class="mute">Dinero adelantado que todavía no se ha descontado. Se descuenta cuando liquidas al barbero.</p><div style="max-height:60vh;overflow:auto">'+
+  (grupos.length?grupos.map(g=>'<h3 style="margin:14px 0 4px">'+esc(g.n)+' · '+dinero(g.t)+'</h3>'+g.L.map(fila).join('')).join('')+'<p style="margin-top:12px"><strong>Total pendiente: '+dinero(total)+'</strong></p>':'<p class="mute">No hay anticipos pendientes.</p>')+
+  '</div><div class="acts"><button type="button" class="btn" id="vax">Cerrar</button></div></div>';
+ dlg.showModal();$('#vax').onclick=()=>dlg.close();
+}
 async function comisiones(){
  const nid=S.perfil.negocio_id,main=$('#main');
  main.innerHTML='<div class="liquidation-shell"><div class="liquidation-loading">Preparando liquidaciones…</div></div>';
@@ -331,7 +349,7 @@ async function comisiones(){
  const neto=B.reduce((s,[,p])=>s+Math.max(0,p.t-p.anticipos),0);
  const fecha=fechaLiquidacion();
  main.innerHTML='<div class="liquidation-shell'+(S.negocio?.liquidacion_editable?' liq-pro':'')+'">'+
-  '<header class="liquidation-header"><div><span class="liquidation-eyebrow">CONTROL DE PAGOS DEL EQUIPO</span><h2>Liquidaciones de barberos</h2><p>Comisiones disponibles únicamente de servicios pagados por completo.</p></div><div class="liquidation-actions"><button type="button" class="btn sec" id="liq-historial">Historial</button><button type="button" class="btn" id="liq-anticipo">Registrar anticipo</button></div></header>'+
+  '<header class="liquidation-header"><div><span class="liquidation-eyebrow">CONTROL DE PAGOS DEL EQUIPO</span><h2>Liquidaciones de barberos</h2><p>Comisiones disponibles únicamente de servicios pagados por completo.</p></div><div class="liquidation-actions"><button type="button" class="btn sec" id="liq-historial">Historial</button>'+(S.negocio?.detalle_gastos_anticipos?'<button type="button" class="btn sec" id="liq-ver-ant">Ver anticipos</button>':'')+'<button type="button" class="btn" id="liq-anticipo">Registrar anticipo</button></div></header>'+
   '<section class="liquidation-kpis"><article><small>Comisiones por liquidar</small><strong>'+dinero(totalComisiones)+'</strong><span>Servicios cobrados completos</span></article><article><small>Anticipos pendientes</small><strong>'+dinero(totalAnticipos)+'</strong><span>Por descontar de futuras liquidaciones</span></article><article class="liquidation-kpi-primary"><small>Neto estimado del equipo</small><strong>'+dinero(neto)+'</strong><span>Después de anticipos registrados</span></article></section>'+
   '<section class="liquidation-section-head"><div><h3>Liquidaciones pendientes</h3><p>Selecciona un barbero para revisar servicios, descuentos y pagos.</p></div><span>'+B.length+' barbero'+(B.length===1?'':'s')+'</span></section>'+
   '<div class="liquidation-grid">'+(B.length?B.map(([id,p])=>{
@@ -344,6 +362,7 @@ async function comisiones(){
   '</div>';
  $('#liq-anticipo').onclick=()=>registrarAnticipo(rb.data||[]);
  $('#liq-historial').onclick=()=>historialLiquidaciones();
+ const verAnt=$('#liq-ver-ant');if(verAnt)verAnt.onclick=verAnticipos;
  document.querySelectorAll('[data-liquidar]').forEach(b=>b.onclick=()=>prepararLiquidacion(b.dataset.liquidar,P[b.dataset.liquidar],!!rc.data?.id));
 }
 async function saldoDigital(){const{data,error}=await sb.rpc('saldo_cuentas_digitales');return error||data===null||data===undefined?null:Number(data)}
