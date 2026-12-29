@@ -151,7 +151,7 @@ test('Reportes ofrece informes gerenciales y exportación PDF y Excel', () => {
   assert.match(index, /\['reportes','Reportes',1\]/);
   assert.match(index, /crearModuloReportes/);
   assert.match(sw, /src\/modules\/reportes\.js/);
-  assert.match(sw, /barberia-v118/);
+  assert.match(sw, /barberia-v119/);
 });
 
 test('Las comisiones históricas de ventas no pagadas se limpian', () => {
@@ -594,7 +594,7 @@ test('el módulo de productos es un control de inventario simple, sin proveedore
   assert.match(index, /const \{ productos \} = crearModuloProductos/);
   assert.doesNotMatch(index, /\['pedidos','Pedidos'\]/);
   assert.match(sw, /src\/modules\/productos\.js/);
-  assert.match(sw, /barberia-v118/);
+  assert.match(sw, /barberia-v119/);
   assert.match(sw, /src\/modules\/pedidos\.js/);
 });
 
@@ -715,7 +715,7 @@ test('los perfiles de barberos permiten fotografía privada de administración y
   assert.match(index, /miperfil:miPerfil/);
   assert.match(sql, /CREATE POLICY barberos_perfil_propio/);
   assert.match(sql, /barberos_fotos_insertar/);
-  assert.match(sw, /barberia-v118/);
+  assert.match(sw, /barberia-v119/);
 });
 
 
@@ -1460,6 +1460,8 @@ test('detalle de gastos en efectivo y anticipos: solo con el interruptor por bar
   assert.match(fin, /Gastos en efectivo del turno/);
   assert.match(fin, /S\.negocio\?\.detalle_gastos_anticipos\?'<button type="button" class="btn sec" id="liq-ver-ant"/);
   assert.match(fin, /async function verAnticipos/);
+  assert.match(fin, /id="cash-gastos-tr"/);
+  assert.match(fin, /Gastos por transferencia de hoy/);
   assert.match(fin, /Efectivo – caja del turno/);
   assert.match(fin, /'Caja del turno'\)\+'<\/option>'/, 'Dhbarber conserva los nombres de siempre');
   assert.match(fin, /APLICACION_ANTICIPO/);

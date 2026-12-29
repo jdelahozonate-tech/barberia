@@ -33,6 +33,13 @@ async function caja(){
  ]);
  // Gastos pagados desde una cuenta (transferencia): no salen del efectivo de la caja, se listan solo para consultarlos y no suman a sus totales.
  const rge=await sb.from('gastos').select('fecha_hora,categoria_gasto,descripcion,valor,metodo_pago,proveedor,cuentas(nombre)').eq('negocio_id',nid).is('caja_id',null).neq('metodo_pago','EFECTIVO').eq('estado_gasto','REGISTRADO').gte('fecha_hora',cj.fecha_apertura).order('fecha_hora',{ascending:false});
+ // Destino: gastos por transferencia de HOY (día calendario), solo para consultar; no suman a ningún total.
+ let gTrHoy=[];
+ if(S.negocio?.detalle_gastos_anticipos){
+  const ini=fechaLiquidacion()+'T00:00:00-05:00';
+  const rgd=await sb.from('gastos').select('fecha_hora,categoria_gasto,descripcion,valor,metodo_pago,proveedor,cuentas(nombre)').eq('negocio_id',nid).is('caja_id',null).neq('metodo_pago','EFECTIVO').eq('estado_gasto','REGISTRADO').gte('fecha_hora',ini).order('fecha_hora',{ascending:false});
+  gTrHoy=(rgd&&!rgd.error&&rgd.data)||[];
+ }
  if(rp.error)return toast('No fue posible cargar los ingresos de caja: '+rp.error.message,true);
  if(rg.error)return toast('No fue posible cargar los gastos de caja: '+rg.error.message,true);
  if(rc.error)return toast('No fue posible consultar los pagos de compras: '+rc.error.message,true);
@@ -90,6 +97,7 @@ async function caja(){
    <div class="cash-balance-lines" style="margin-top:12px">
     <div><span>Recibido por transferencia en el turno</span><strong class="positive">+${dinero(totalTrans)}</strong></div>
     <div><span>Pagado por transferencia en el turno <small>(liquidaciones, retiros, proveedores)</small></span><strong class="negative">−${dinero(gTr)}</strong></div>
+    ${S.negocio?.detalle_gastos_anticipos?`<div id="cash-gastos-tr" role="button" tabindex="0" style="cursor:pointer"><span>Gastos por transferencia de hoy <small>(toca para ver cuáles)</small></span><strong class="negative">−${dinero(gTrHoy.reduce((t,g)=>t+Number(g.valor||0),0))}</strong></div>`:''}
     <div class="cash-balance-total"><span>Movimiento neto de la cuenta en el turno</span><strong>${dinero(totalTrans-gTr)}</strong></div>
     <div><span>Saldo de la cuenta según el sistema</span><strong id="cash-saldo-digital">…</strong></div>
    </div>
@@ -116,6 +124,10 @@ async function caja(){
   <footer class="cash-actions"><div><strong>¿Terminaste el turno?</strong><small>Al cerrar, el efectivo contado entra a la cuenta Efectivo oficina.</small></div><div><button class="btn sec" id="gs">＋ Registrar gasto</button><button class="btn cash-close-button" id="ce">Realizar cierre de caja</button></div></footer>
  </section>`;
  $('#cash-hist').onclick=historialVista;
+ const gastosTr=$('#cash-gastos-tr');
+ if(gastosTr)gastosTr.onclick=()=>{const tot=gTrHoy.reduce((t,g)=>t+Number(g.valor||0),0);
+  dlg.innerHTML='<div><h2>Gastos por transferencia de hoy</h2><div class="cash-movement-list" style="max-height:60vh;overflow:auto">'+(gTrHoy.length?gTrHoy.map(g=>'<article class="cash-movement"><span class="cash-movement-icon gasto">↗</span><span class="cash-movement-info"><strong>'+esc(g.descripcion||bonito(g.categoria_gasto))+'</strong><small>'+esc(bonito(g.categoria_gasto||'Gasto'))+' · '+fmtFecha(g.fecha_hora)+(g.cuentas?.nombre?' · '+esc(g.cuentas.nombre):'')+'</small></span><strong class="negative">−'+dinero(g.valor)+'</strong></article>').join(''):'<p class="mute">Hoy no hay gastos por transferencia.</p>')+'</div><p style="margin-top:10px"><strong>Total: '+dinero(tot)+'</strong></p><div class="acts"><button type="button" class="btn" id="gtrx">Cerrar</button></div></div>';
+  dlg.showModal();$('#gtrx').onclick=()=>dlg.close()};
  const gastosEf=$('#cash-gastos-ef');
  if(gastosEf)gastosEf.onclick=()=>{const l=movimientos.filter(m=>m.tipo==='gasto'&&m.metodo==='EFECTIVO');
   dlg.innerHTML='<div><h2>Gastos en efectivo del turno</h2><div class="cash-movement-list" style="max-height:60vh;overflow:auto">'+(l.length?htmlMovimientos(l):'<p class="mute">No hay gastos en efectivo en este turno.</p>')+'</div><p style="margin-top:10px"><strong>Total: '+dinero(gEf)+'</strong></p><div class="acts"><button type="button" class="btn" id="gefx">Cerrar</button></div></div>';
