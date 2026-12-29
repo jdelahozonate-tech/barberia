@@ -80,11 +80,10 @@ async function caja(){
    <div class="cash-balance-lines">
     <div><span>Base de apertura <small>(salió del efectivo de la oficina)</small></span><strong>${dinero(cj.saldo_inicial)}</strong></div>
     <div><span>Cobros en efectivo</span><strong class="positive">+${dinero(por.EFECTIVO||0)}</strong></div>
-    <div><span>Gastos pagados en efectivo</span><strong class="negative">−${dinero(gEf)}</strong></div>
+    <div${S.negocio?.detalle_gastos_anticipos?' id="cash-gastos-ef" role="button" tabindex="0" style="cursor:pointer"':''}><span>Gastos pagados en efectivo${S.negocio?.detalle_gastos_anticipos?' <small>(toca para ver cuáles)</small>':''}</span><strong class="negative">−${dinero(gEf)}</strong></div>
     <div><span>Compras pagadas en efectivo</span><strong class="negative">−${dinero(cEf)}</strong></div>
     <div class="cash-balance-total"><span>Efectivo que debe haber</span><strong>${dinero(esp)}</strong></div>
    </div>
-   ${S.negocio?.detalle_gastos_anticipos?`<details class="cash-fold cash-gastos-detalle"><summary>Ver cuáles son los gastos en efectivo <span class="cash-count">${movimientos.filter(m=>m.tipo==='gasto'&&m.metodo==='EFECTIVO').length}</span></summary><div class="cash-movement-list">${htmlMovimientos(movimientos.filter(m=>m.tipo==='gasto'&&m.metodo==='EFECTIVO'))||'<p class="mute">No hay gastos en efectivo en este turno.</p>'}</div></details>`:''}
   </section>
   <section class="cash-balance-panel"><div class="cash-section-heading"><div><span class="cash-eyebrow">TRANSFERENCIAS</span><h3>Recibido hoy por transferencia</h3></div><span class="cash-count">${trans.length} pago${trans.length===1?'':'s'}</span></div>
    ${bloqueTransferencias(ingresos,'Entran directo a la cuenta Nequi. Compáralas con tu cuenta al cerrar la caja.')}
@@ -117,6 +116,10 @@ async function caja(){
   <footer class="cash-actions"><div><strong>¿Terminaste el turno?</strong><small>Al cerrar, el efectivo contado entra a la cuenta Efectivo oficina.</small></div><div><button class="btn sec" id="gs">＋ Registrar gasto</button><button class="btn cash-close-button" id="ce">Realizar cierre de caja</button></div></footer>
  </section>`;
  $('#cash-hist').onclick=historialVista;
+ const gastosEf=$('#cash-gastos-ef');
+ if(gastosEf)gastosEf.onclick=()=>{const l=movimientos.filter(m=>m.tipo==='gasto'&&m.metodo==='EFECTIVO');
+  dlg.innerHTML='<div><h2>Gastos en efectivo del turno</h2><div class="cash-movement-list" style="max-height:60vh;overflow:auto">'+(l.length?htmlMovimientos(l):'<p class="mute">No hay gastos en efectivo en este turno.</p>')+'</div><p style="margin-top:10px"><strong>Total: '+dinero(gEf)+'</strong></p><div class="acts"><button type="button" class="btn" id="gefx">Cerrar</button></div></div>';
+  dlg.showModal();$('#gefx').onclick=()=>dlg.close()};
  saldoDigital().then(v=>{const e=$('#cash-saldo-digital');if(e)e.textContent=v===null?'—':dinero(v)});
  $('#gs').onclick=()=>gasto(cj);botonGastos($('#gs'));
  const filtrar=()=>{const filtro=$('#cash-filter').value,lista=movimientos.filter(m=>filtro==='todos'||(filtro.startsWith('m:')?(filtro==='m:EFECTIVO'?m.metodo==='EFECTIVO':m.metodo!=='EFECTIVO'):m.tipo===filtro));$('#cash-movement-list').innerHTML=htmlMovimientos(lista);$('#cash-movement-count').textContent=lista.length+' movimientos'};
