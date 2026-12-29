@@ -562,14 +562,14 @@ async function misComisionesClara(){
  const pagado=new Set((rl.data||[]).map(x=>x.detalle_id)),zona=S.negocio?.zona_horaria||'America/Bogota';
  const L=(rd.data||[]).sort((p,q)=>new Date(q.ventas.fecha_hora)-new Date(p.ventas.fecha_hora));
  const esReserva=x=>/reserva|agenda/i.test(x.descripcion||'');
- const pend=L.filter(x=>!pagado.has(x.id)),hist=L.filter(x=>pagado.has(x.id));
  const sum=a=>a.reduce((t,x)=>t+Number(x.comision_generada||0),0);
- const pendServ=pend.filter(x=>!esReserva(x)),pendRes=pend.filter(esReserva);
+ const pendTodo=L.filter(x=>!pagado.has(x.id));
+ let pend,hist,pendServ,pendRes,desde='',hasta='';
  const mov=rm.error?[]:(rm.data||[]),aplicado={};
  mov.filter(m=>m.tipo_movimiento==='APLICACION_ANTICIPO').forEach(m=>{aplicado[m.movimiento_origen_id]=(aplicado[m.movimiento_origen_id]||0)+Number(m.valor||0)});
  const ants=mov.filter(m=>m.tipo_movimiento==='ANTICIPO').map(m=>({...m,pendiente:Math.max(0,Number(m.valor||0)-(aplicado[m.id]||0))})).filter(m=>m.pendiente>0).sort((x,y)=>new Date(y.fecha_hora)-new Date(x.fecha_hora));
- const totAnt=ants.reduce((t,m)=>t+m.pendiente,0),totPend=sum(pend);
- let filtro='pend';
+ const totAnt=ants.reduce((t,m)=>t+m.pendiente,0);
+ let filtro='pend',totPend=0;
  const dia=d=>{const t=new Date(d).toLocaleDateString('es-CO',{timeZone:zona,weekday:'long',day:'numeric',month:'long'});return t.charAt(0).toUpperCase()+t.slice(1)};
  const lineas=n=>n+(n===1?' línea':' líneas');
  const diaKey=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:zona});
@@ -580,7 +580,17 @@ async function misComisionesClara(){
  const grupos=lista=>{const G=new Map();lista.forEach(x=>{const k=diaKey(x.ventas.fecha_hora);if(!G.has(k))G.set(k,[]);G.get(k).push(x)});
   return [...G.values()].map(a=>'<h3 style="margin:18px 0 0">'+dia(a[0].ventas.fecha_hora)+'</h3><p class="mute" style="margin:2px 0 0">'+a.length+' en total: '+a.filter(x=>!esReserva(x)).length+' servicios'+(a.some(esReserva)?' + '+a.filter(esReserva).length+' reservas':'')+'</p>'+tabla(a.map(fila).join(''),sum(a))).join('')};
  const tarjeta=(f,t,v,sub)=>'<button type="button" data-f="'+f+'" class="mc-card" style="all:unset;box-sizing:border-box;cursor:pointer;display:block;padding:12px 14px;border:2px solid '+(filtro===f?'#16233b':'#e3e7ee')+';border-radius:12px;background:#fff;min-width:150px;flex:1"><small>'+t+'</small><br><strong style="font-size:1.25em">'+v+'</strong><br><small>'+sub+'</small></button>';
+ const hoyK=()=>new Date().toLocaleDateString('en-CA',{timeZone:zona});
+ const sumaDias=(k,n)=>{const d=new Date(k+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+ const recalcular=()=>{
+  const ok=x=>{const k=diaKey(x.ventas.fecha_hora);return(!desde||k>=desde)&&(!hasta||k<=hasta)};
+  pend=pendTodo.filter(ok);hist=L.filter(x=>pagado.has(x.id)&&ok(x));pendServ=pend.filter(x=>!esReserva(x));pendRes=pend.filter(esReserva);totPend=sum(pend);
+ };
+ const atajos=[['hoy','Hoy'],['ayer','Ayer'],['7','Últimos 7 días'],['mes','Este mes'],['todo','Todo']];
+ const aplicaAtajo=a=>{const h=hoyK();if(a==='hoy'){desde=hasta=h}else if(a==='ayer'){desde=hasta=sumaDias(h,-1)}else if(a==='7'){desde=sumaDias(h,-6);hasta=h}else if(a==='mes'){desde=h.slice(0,8)+'01';hasta=h}else{desde='';hasta=''}};
+ const atajoActivo=()=>{const h=hoyK();return !desde&&!hasta?'todo':(desde===h&&hasta===h?'hoy':(desde===sumaDias(h,-1)&&hasta===sumaDias(h,-1)?'ayer':(desde===sumaDias(h,-6)&&hasta===h?'7':(desde===h.slice(0,8)+'01'&&hasta===h?'mes':''))))};
  const pinta=()=>{
+  recalcular();
   let lista=[],titulo='',vacio='No hay movimientos en esta lista.';
   if(filtro==='pend'){lista=pend;titulo='Todo lo pendiente por cobrar'}
   else if(filtro==='serv'){lista=pendServ;titulo='Servicios pendientes'}
@@ -589,11 +599,16 @@ async function misComisionesClara(){
   const cuerpo=filtro==='ant'
    ?(ants.length?tabla(ants.map(m=>'<tr><td style="'+TD+'"><strong>'+esc(m.motivo||'Anticipo')+'</strong><br><small style="color:#5b6577">'+new Date(m.fecha_hora).toLocaleString('es-CO',{timeZone:zona,day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' · '+esc(bonito(m.metodo_pago||''))+'</small></td><td style="'+TD+';text-align:right;white-space:nowrap"><strong>'+dinero(m.pendiente)+'</strong></td></tr>').join(''),totAnt).replace('>Comisión<','>Valor<'):'<p class="empty">No tienes anticipos pendientes.</p>')
    :(lista.length?grupos(lista):'<p class="empty">'+vacio+'</p>');
-  main.innerHTML='<div class="head"><h2>Mis comisiones</h2></div>'+
-   '<div style="background:#16233b;color:#fff;border-radius:14px;padding:16px;margin-bottom:12px"><small>Por cobrar</small><br><strong style="font-size:1.8em">'+dinero(totPend)+'</strong><br><small>'+pend.length+' en total = '+pendServ.length+' servicios ('+dinero(sum(pendServ))+') + '+pendRes.length+' reservas ('+dinero(sum(pendRes))+')'+(totAnt>0?' · anticipos −'+dinero(totAnt)+' · neto estimado '+dinero(Math.max(0,totPend-totAnt)):'')+'</small></div>'+
+  const act=atajoActivo(),filtrado=!!(desde||hasta);
+  const filtros='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px">'+atajos.map(([k,t])=>'<button type="button" data-a="'+k+'" class="btn '+(act===k?'':'sec')+'">'+t+'</button>').join('')+'<label style="margin:0"><small>Desde</small><input type="date" id="mc-d" value="'+desde+'"></label><label style="margin:0"><small>Hasta</small><input type="date" id="mc-h" value="'+hasta+'"></label></div>';
+  main.innerHTML='<div class="head"><h2>Mis comisiones</h2></div>'+filtros+
+   '<div style="background:#16233b;color:#fff;border-radius:14px;padding:16px;margin-bottom:12px"><small>Por cobrar'+(filtrado?' en el período elegido':'')+'</small><br><strong style="font-size:1.8em">'+dinero(totPend)+'</strong><br><small>'+pend.length+' en total = '+pendServ.length+' servicios ('+dinero(sum(pendServ))+') + '+pendRes.length+' reservas ('+dinero(sum(pendRes))+')'+(totAnt>0&&!filtrado?' · anticipos −'+dinero(totAnt)+' · neto estimado '+dinero(Math.max(0,totPend-totAnt)):'')+(filtrado?'<br>Total pendiente sin filtro de fechas: '+dinero(sum(pendTodo)):'')+'</small></div>'+
    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">'+tarjeta('pend','Todo pendiente',dinero(totPend),lineas(pend.length))+tarjeta('serv','Servicios',dinero(sum(pendServ)),pendServ.length+' servicios')+tarjeta('res','Reservas (agenda)',dinero(sum(pendRes)),pendRes.length+' reservas')+(ants.length?tarjeta('ant','Anticipos',dinero(totAnt),ants.length+' pendiente'+(ants.length===1?'':'s')):'')+tarjeta('liq','Ya liquidado',dinero(sum(hist)),lineas(hist.length))+'</div>'+
    '<p class="mute" style="margin:4px 0 0">Toca una tarjeta para ver el detalle. Estás viendo: <strong>'+(filtro==='ant'?'Anticipos pendientes':titulo)+'</strong></p>'+cuerpo;
   main.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{filtro=c.dataset.f;pinta()});
+  main.querySelectorAll('[data-a]').forEach(c=>c.onclick=()=>{aplicaAtajo(c.dataset.a);pinta()});
+  const cambio=()=>{const d=$('#mc-d').value,h=$('#mc-h').value,okf=v=>!v||/^20\d\d-\d\d-\d\d$/.test(v);if(!okf(d)||!okf(h))return;desde=d;hasta=h;if(desde&&hasta&&desde>hasta){[desde,hasta]=[hasta,desde]}pinta()};
+  $('#mc-d').onchange=cambio;$('#mc-h').onchange=cambio;
  };
  pinta();
 }
