@@ -48,10 +48,11 @@ export function crearModuloCuentas(deps) {
   const nequiBloqueada=pendientesOperativas.length>0;
   const activas=lista,total=activas.reduce((t,c)=>t+M[c.id].saldo,0);
   const kpi=(t,v,cl)=>`<div class="ct-kpi"><small>${t}</small><strong${cl?` class="${cl}"`:''}>${dinero(v)}</strong></div>`;
+  const dinamico=!!S.negocio?.detalle_gastos_anticipos;
   const tarjeta=c=>{const m=M[c.id],sin=!c.fecha_saldo_inicial,ultima=conciliaciones.filter(x=>x.cuenta_id===c.id).slice(-1)[0];
    return `<article class="ct-card"><div class="ct-card-top"><span class="ct-ico t-${esc(c.tipo)}">${ICO[c.tipo]||'◎'}</span><div class="ct-id"><strong>${esc(c.nombre)}</strong><small>${esc(c.detalle||'Sin detalle')}</small></div><span class="ct-badge">${TIPOS[c.tipo]}</span></div>
    <div class="ct-balance"><small>Saldo disponible</small><strong>${dinero(m.saldo)}</strong>${c.tipo==='EFECTIVO'&&abierta?`<small>Caja abierta: ${enCaja===null?'—':dinero(enCaja)} en el cajón. Entra a esta cuenta cuando se cierre.</small>`:''}${c.tipo==='NEQUI'&&nequiBloqueada?'<small>Bloqueado para egresos hasta conciliar el saldo real.</small>':''}${ultima?`<small>Saldo verificado: ${new Date(ultima.fecha_corte).toLocaleString('es-CO')}</small>`:''}</div>
-   <dl class="ct-stats"><div><dt>Saldo inicial</dt><dd>${dinero(c.saldo_inicial||0)}</dd><small>${sin?'Sin registrar':esc(c.fecha_saldo_inicial)}</small></div><div><dt>Entradas</dt><dd class="in">${dinero(m.ingresos)}</dd></div><div><dt>Salidas</dt><dd class="out">${dinero(m.salidas)}</dd></div></dl>
+   <dl class="ct-stats"><div><dt>Saldo inicial</dt><dd>${dinero(c.saldo_inicial||0)}</dd><small>${sin?'Sin registrar':esc(c.fecha_saldo_inicial)}</small></div><div${dinamico?` data-ver="${c.id}|entradas" role="button" tabindex="0" style="cursor:pointer"`:''}><dt>Entradas${dinamico?' ›':''}</dt><dd class="in">${dinero(m.ingresos)}</dd></div><div${dinamico?` data-ver="${c.id}|salidas" role="button" tabindex="0" style="cursor:pointer"`:''}><dt>Salidas${dinamico?' ›':''}</dt><dd class="out">${dinero(m.salidas)}</dd></div></dl>
    <div class="ct-actions"><button class="btn" data-mv="${c.id}">Movimientos</button><button class="btn sec" data-rt="${c.id}">Retirar dinero</button><button class="btn sec" data-conciliar="${c.id}">Conciliar saldo</button></div></article>`};
 
   main.innerHTML=`<section class="ct"><header class="ct-head"><div><span class="ct-eyebrow">CONTROL FINANCIERO</span><h2>Cuentas</h2><p>Saldo de Efectivo oficina y Nequi, con entradas, salidas, traslados y conciliaciones.</p></div>${S.negocio?.traslados_dos_sentidos?'<div class="ct-head-btns"><button class="btn" id="cu-traslado">Efectivo → Nequi</button><button class="btn" id="cu-traslado2">Nequi → Efectivo</button></div>':'<button class="btn" id="cu-traslado">Trasladar dinero</button>'}</header>
@@ -63,6 +64,7 @@ export function crearModuloCuentas(deps) {
   const t2=$('#cu-traslado2');if(t2)t2.onclick=()=>formTraslado(lista.filter(x=>x.estado==='ACTIVO'),{inverso:true,saldos:Object.fromEntries(lista.map(c=>[c.id,M[c.id].saldo])),bloqueada:nequiBloqueada});
   const por=id=>lista.find(c=>c.id===id);
   document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>detalle(por(b.dataset.mv)));
+  document.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{const[id,tipo]=b.dataset.ver.split('|'),c=por(id);detalle(c,{desde:c.fecha_saldo_inicial||'2000-01-01',hasta:hoy(),tipo})});
   document.querySelectorAll('[data-conciliar]').forEach(b=>b.onclick=()=>formConciliar(por(b.dataset.conciliar)));
 
   document.querySelectorAll('[data-rt]').forEach(b=>{const c=por(b.dataset.rt);b.onclick=()=>formRetiro(c,M[c.id].saldo)});
